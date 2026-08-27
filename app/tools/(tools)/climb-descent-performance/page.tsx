@@ -1,197 +1,332 @@
 "use client";
 
-// TODO: Implement Climb & Descent Performance Calculator
-// This tool focuses on vertical flight performance characteristics
+import { Gauge, PlaneTakeoff, Route, Timer, TrendingDown } from "lucide-react";
+import { useState } from "react";
 
-// CORE FUNCTIONALITY TO IMPLEMENT:
-// 1. Climb Performance Analysis:
-//    - Rate of climb (ROC): ROC = (T - D)·V/W
-//    - Angle of climb: γ = sin⁻¹((T - D)/W)
-//    - Time to climb: t = ∫(dh/ROC) from h₁ to h₂
-//    - Fuel to climb: Wfuel = ∫(ṁ·dt) during climb
-//    - Service ceiling: ROC = 100 ft/min
-//    - Absolute ceiling: ROC = 0 ft/min
+import {
+  calculateClimbPerformance,
+  calculateGlidePerformance,
+  calculateTimeToClimb,
+} from "@packages/backend/tools/logic/climb-descent-performance";
+import { FieldGroup } from "@packages/ui/components/ui/field";
+import { Separator } from "@packages/ui/components/ui/separator";
+import {
+  ToolConsole,
+  ToolEmpty,
+  ToolError,
+  ToolMetric,
+  ToolMetrics,
+  ToolNumberField,
+  ToolOutput,
+  ToolPage,
+  ToolQuantityField,
+  ToolVisual,
+} from "../../components/tool-page";
+import { useToolUnitPreference } from "../../components/use-tool-unit-preference";
+import { ClimbDescentVisualization } from "./visualization";
 
-// 2. Descent Performance Analysis:
-//    - Rate of descent: ROD = (D - T)·V/W (power-off)
-//    - Angle of descent: γ = sin⁻¹((D - T)/W)
-//    - Glide ratio: L/D = cot(γ)
-//    - Glide distance: R = h·(L/D)
-//    - Descent planning and profiles
+type ForceUnit = "N" | "lbf";
+type SpeedUnit = "m/s" | "kt";
+type DistanceUnit = "m" | "ft";
+type ClimbRateUnit = "m/s" | "ft/min";
 
-// 3. Energy Methods:
-//    - Specific excess power: Ps = (T - D)·V/W
-//    - Energy height: He = h + V²/(2g)
-//    - Energy climb rate: Ė = Ps·V
-//    - Zoom climb analysis
+const forceUnits = [
+  { value: "N", label: "N" },
+  { value: "lbf", label: "lbf" },
+];
+const speedUnits = [
+  { value: "m/s", label: "m/s" },
+  { value: "kt", label: "kt" },
+];
+const distanceUnits = [
+  { value: "m", label: "m" },
+  { value: "ft", label: "ft" },
+];
+const climbRateUnits = [
+  { value: "m/s", label: "m/s" },
+  { value: "ft/min", label: "ft/min" },
+];
 
-// 4. Climb/Descent Profiles:
-//    - Constant speed climb
-//    - Constant rate climb
-//    - Constant angle climb
-//    - Optimal climb profiles
-//    - Descent planning
+const formatInputValue = (value: number) =>
+  Number.isInteger(value)
+    ? value.toString()
+    : new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 }).format(value).replace(/,/g, "");
+const forceToN = (value: number, unit: ForceUnit) => (unit === "lbf" ? value * 4.4482216152605 : value);
+const speedToMps = (value: number, unit: SpeedUnit) => (unit === "kt" ? value * 0.514444444 : value);
+const distanceToM = (value: number, unit: DistanceUnit) => (unit === "ft" ? value * 0.3048 : value);
+const climbRateToMps = (value: number, unit: ClimbRateUnit) => (unit === "ft/min" ? value * 0.00508 : value);
 
-// INPUT PARAMETERS TO INCLUDE:
-// - Aircraft weight (W)
-// - Wing area (S)
-// - Thrust/power available
-// - Drag characteristics (CD0, K)
-// - Altitude (start and end)
-// - Climb speed/rate
-// - Temperature
-// - Engine characteristics
-
-// CALCULATION METHODS TO IMPLEMENT:
-// 1. Climb Rate Calculations:
-//    - ROC = (T - D)·V/W
-//    - T = thrust available at altitude
-//    - D = drag at climb speed
-//    - V = climb velocity
-
-// 2. Ceiling Calculations:
-//    - Service ceiling: ROC = 100 ft/min
-//    - Absolute ceiling: ROC = 0 ft/min
-//    - Cruise ceiling: ROC = 300 ft/min
-
-// 3. Time and Fuel Calculations:
-//    - Time to climb: t = ∫(dh/ROC)
-//    - Fuel consumed: Wfuel = ∫(ṁ·dt)
-//    - Distance covered: R = ∫(V·dt)
-
-// 4. Descent Calculations:
-//    - Glide ratio: L/D = cot(γ)
-//    - Glide distance: R = h·(L/D)
-//    - Descent rate: ROD = V·sin(γ)
-
-// EDUCATIONAL CONTENT TO INCLUDE:
-// - Climb performance theory
-// - Energy methods and specific excess power
-// - Ceiling definitions and calculations
-// - Descent planning and glide performance
-// - Climb/descent profile optimization
-// - Altitude effects on performance
-// - Engine characteristics and thrust lapse
-
-// VISUALIZATION FEATURES:
-// - Climb performance charts
-// - ROC vs altitude plots
-// - Time to climb curves
-// - Fuel consumption during climb
-// - Glide ratio vs altitude
-// - Descent planning profiles
-// - Energy height diagrams
-
-// EXAMPLE CALCULATIONS TO SUPPORT:
-// - General aviation climb performance
-// - Commercial airliner climb profiles
-// - Military aircraft zoom climbs
-// - Glider descent planning
-// - Emergency descent procedures
-
-// INTEGRATION POINTS:
-// - ISA Calculator (atmospheric conditions)
-// - Aircraft Performance Basics (velocity optimization)
-// - Aircraft Weight Calculator (weight effects)
-// - Range/Endurance Analysis (climb fuel consumption)
-// - Performance Envelopes (climb limits)
-
-// VALIDATION DATA:
-// - Real aircraft climb data
-// - Industry standard climb rates
-// - Flight test data
-// - Manufacturer climb charts
-// - Regulatory climb requirements
-
-// TODO: Create logic.ts with climb/descent calculation functions
-// TODO: Create Theory.tsx with comprehensive educational content
-// TODO: Implement interactive climb performance charts
-// TODO: Add ceiling calculation methods
-// TODO: Include descent planning tools
-// TODO: Add energy methods analysis
-// TODO: Implement export functionality for climb reports
-
-import { FaTachometerAlt, FaCalculator } from "react-icons/fa";
-import ToolTitle from "../../components/ToolTitle";
-import OpenSourceCard from "../../components/OpenSourceCard";
+function calculateClimbDescentState(values: {
+  thrust: string;
+  thrustUnit: ForceUnit;
+  drag: string;
+  dragUnit: ForceUnit;
+  trueAirspeed: string;
+  trueAirspeedUnit: SpeedUnit;
+  weight: string;
+  weightUnit: ForceUnit;
+  glideAltitude: string;
+  glideAltitudeUnit: DistanceUnit;
+  liftToDragRatio: string;
+  glideSpeed: string;
+  glideSpeedUnit: SpeedUnit;
+  altitudeGain: string;
+  altitudeGainUnit: DistanceUnit;
+  steadyClimbRate: string;
+  steadyClimbRateUnit: ClimbRateUnit;
+}) {
+  try {
+    const parsed = {
+      thrustN: forceToN(Number.parseFloat(values.thrust), values.thrustUnit),
+      dragN: forceToN(Number.parseFloat(values.drag), values.dragUnit),
+      trueAirspeedMps: speedToMps(Number.parseFloat(values.trueAirspeed), values.trueAirspeedUnit),
+      weightN: forceToN(Number.parseFloat(values.weight), values.weightUnit),
+      glideAltitudeM: distanceToM(Number.parseFloat(values.glideAltitude), values.glideAltitudeUnit),
+      liftToDragRatio: Number.parseFloat(values.liftToDragRatio),
+      glideSpeedMps: speedToMps(Number.parseFloat(values.glideSpeed), values.glideSpeedUnit),
+      altitudeGainM: distanceToM(Number.parseFloat(values.altitudeGain), values.altitudeGainUnit),
+      steadyClimbRateMps: climbRateToMps(Number.parseFloat(values.steadyClimbRate), values.steadyClimbRateUnit),
+    };
+    if (Object.values(parsed).some(Number.isNaN))
+      throw new Error("Please enter valid numbers for the climb, glide, and time inputs.");
+    return {
+      climb: calculateClimbPerformance({
+        thrustN: parsed.thrustN,
+        dragN: parsed.dragN,
+        trueAirspeedMps: parsed.trueAirspeedMps,
+        weightN: parsed.weightN,
+      }),
+      glide: calculateGlidePerformance({
+        altitudeM: parsed.glideAltitudeM,
+        liftToDragRatio: parsed.liftToDragRatio,
+        glideSpeedMps: parsed.glideSpeedMps,
+      }),
+      timeToClimb: calculateTimeToClimb({
+        altitudeGainM: parsed.altitudeGainM,
+        rateOfClimbMps: parsed.steadyClimbRateMps,
+      }),
+      error: null,
+    };
+  } catch (caughtError) {
+    return {
+      climb: null,
+      glide: null,
+      timeToClimb: null,
+      error: caughtError instanceof Error ? caughtError.message : "Unable to calculate climb and descent performance.",
+    };
+  }
+}
 
 export default function ClimbDescentPerformancePage() {
+  const { unitSystem, isResolved } = useToolUnitPreference();
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Title */}
-      <ToolTitle toolKey="climb-descent-performance" />
+    <ClimbDescentWorkspace
+      key={isResolved ? unitSystem : "unresolved"}
+      unitSystem={isResolved ? unitSystem : "metric"}
+    />
+  );
+}
 
-      <div className="container mx-auto">
-        <div className="mt-8 py-16 text-center">
-          <FaTachometerAlt className="text-muted-foreground mx-auto mb-6 text-6xl" />
-          <h2 className="text-foreground mb-4 text-2xl font-bold">Climb & Descent Performance</h2>
-          <p className="text-muted-foreground mx-auto mb-8 max-w-2xl text-lg">
-            Analyze climb rates, angles, time to climb, service ceiling, descent planning, and glide performance
-            characteristics.
-          </p>
+function ClimbDescentWorkspace({ unitSystem }: { unitSystem: "metric" | "imperial" }) {
+  const imperial = unitSystem === "imperial";
+  const [thrust, setThrust] = useState(imperial ? formatInputValue(12000 / 4.4482216152605) : "12000");
+  const [thrustUnit, setThrustUnit] = useState<ForceUnit>(imperial ? "lbf" : "N");
+  const [drag, setDrag] = useState(imperial ? formatInputValue(8000 / 4.4482216152605) : "8000");
+  const [dragUnit, setDragUnit] = useState<ForceUnit>(imperial ? "lbf" : "N");
+  const [trueAirspeed, setTrueAirspeed] = useState(imperial ? formatInputValue(70 / 0.514444444) : "70");
+  const [trueAirspeedUnit, setTrueAirspeedUnit] = useState<SpeedUnit>(imperial ? "kt" : "m/s");
+  const [weight, setWeight] = useState(imperial ? formatInputValue(30000 / 4.4482216152605) : "30000");
+  const [weightUnit, setWeightUnit] = useState<ForceUnit>(imperial ? "lbf" : "N");
+  const [glideAltitude, setGlideAltitude] = useState(imperial ? formatInputValue(1000 / 0.3048) : "1000");
+  const [glideAltitudeUnit, setGlideAltitudeUnit] = useState<DistanceUnit>(imperial ? "ft" : "m");
+  const [liftToDragRatio, setLiftToDragRatio] = useState("10");
+  const [glideSpeed, setGlideSpeed] = useState(imperial ? formatInputValue(40 / 0.514444444) : "40");
+  const [glideSpeedUnit, setGlideSpeedUnit] = useState<SpeedUnit>(imperial ? "kt" : "m/s");
+  const [altitudeGain, setAltitudeGain] = useState(imperial ? formatInputValue(3000 / 0.3048) : "3000");
+  const [altitudeGainUnit, setAltitudeGainUnit] = useState<DistanceUnit>(imperial ? "ft" : "m");
+  const [steadyClimbRate, setSteadyClimbRate] = useState(imperial ? formatInputValue(5 / 0.00508) : "5");
+  const [steadyClimbRateUnit, setSteadyClimbRateUnit] = useState<ClimbRateUnit>(imperial ? "ft/min" : "m/s");
 
-          <div className="bg-card border-border mx-auto max-w-4xl rounded-lg border p-8 text-left">
-            <h3 className="text-foreground mb-4 flex items-center gap-2 text-xl font-semibold">
-              <FaCalculator className="text-primary" />
-              Planned Features
-            </h3>
+  const { climb, glide, timeToClimb, error } = calculateClimbDescentState({
+    thrust,
+    thrustUnit,
+    drag,
+    dragUnit,
+    trueAirspeed,
+    trueAirspeedUnit,
+    weight,
+    weightUnit,
+    glideAltitude,
+    glideAltitudeUnit,
+    liftToDragRatio,
+    glideSpeed,
+    glideSpeedUnit,
+    altitudeGain,
+    altitudeGainUnit,
+    steadyClimbRate,
+    steadyClimbRateUnit,
+  });
 
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <div>
-                <h4 className="text-foreground mb-3 font-semibold">Climb Performance</h4>
-                <ul className="text-muted-foreground space-y-1 text-sm">
-                  <li>• Rate of climb (ROC)</li>
-                  <li>• Angle of climb</li>
-                  <li>• Time to climb</li>
-                  <li>• Fuel to climb</li>
-                  <li>• Service ceiling</li>
-                </ul>
-              </div>
-
-              <div>
-                <h4 className="text-foreground mb-3 font-semibold">Descent Performance</h4>
-                <ul className="text-muted-foreground space-y-1 text-sm">
-                  <li>• Rate of descent</li>
-                  <li>• Angle of descent</li>
-                  <li>• Glide ratio</li>
-                  <li>• Glide distance</li>
-                  <li>• Descent planning</li>
-                </ul>
-              </div>
-
-              <div>
-                <h4 className="text-foreground mb-3 font-semibold">Energy Methods</h4>
-                <ul className="text-muted-foreground space-y-1 text-sm">
-                  <li>• Specific excess power</li>
-                  <li>• Energy height</li>
-                  <li>• Energy climb rate</li>
-                  <li>• Zoom climb analysis</li>
-                  <li>• Energy optimization</li>
-                </ul>
-              </div>
-
-              <div>
-                <h4 className="text-foreground mb-3 font-semibold">Climb Profiles</h4>
-                <ul className="text-muted-foreground space-y-1 text-sm">
-                  <li>• Constant speed climb</li>
-                  <li>• Constant rate climb</li>
-                  <li>• Constant angle climb</li>
-                  <li>• Optimal climb profiles</li>
-                  <li>• Ceiling calculations</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          <div className="text-muted-foreground mt-8 text-sm">
-            <p>This tool provides comprehensive climb and descent performance analysis</p>
-            <p>for flight planning, aircraft design, and performance optimization.</p>
-          </div>
+  return (
+    <ToolPage toolKey="climb-descent-performance">
+      <ToolConsole>
+        <div className="grid gap-6">
+          <ControlSection title="Climb segment">
+            <FieldGroup>
+              <ToolQuantityField
+                id="thrust"
+                label="Thrust"
+                value={thrust}
+                onChange={(event) => setThrust(event.target.value)}
+                unit={thrustUnit}
+                units={forceUnits}
+                onUnitChange={(unit) => setThrustUnit(unit as ForceUnit)}
+              />
+              <ToolQuantityField
+                id="drag"
+                label="Drag"
+                value={drag}
+                onChange={(event) => setDrag(event.target.value)}
+                unit={dragUnit}
+                units={forceUnits}
+                onUnitChange={(unit) => setDragUnit(unit as ForceUnit)}
+              />
+              <ToolQuantityField
+                id="airspeed"
+                label="True airspeed"
+                value={trueAirspeed}
+                onChange={(event) => setTrueAirspeed(event.target.value)}
+                unit={trueAirspeedUnit}
+                units={speedUnits}
+                onUnitChange={(unit) => setTrueAirspeedUnit(unit as SpeedUnit)}
+              />
+              <ToolQuantityField
+                id="weight"
+                label="Weight"
+                value={weight}
+                onChange={(event) => setWeight(event.target.value)}
+                unit={weightUnit}
+                units={forceUnits}
+                onUnitChange={(unit) => setWeightUnit(unit as ForceUnit)}
+              />
+            </FieldGroup>
+          </ControlSection>
+          <ControlSection title="Glide segment">
+            <FieldGroup>
+              <ToolQuantityField
+                id="glide-altitude"
+                label="Altitude"
+                value={glideAltitude}
+                onChange={(event) => setGlideAltitude(event.target.value)}
+                unit={glideAltitudeUnit}
+                units={distanceUnits}
+                onUnitChange={(unit) => setGlideAltitudeUnit(unit as DistanceUnit)}
+              />
+              <ToolNumberField
+                id="lift-drag"
+                label="Lift-to-drag ratio"
+                value={liftToDragRatio}
+                onChange={(event) => setLiftToDragRatio(event.target.value)}
+              />
+              <ToolQuantityField
+                id="glide-speed"
+                label="Glide speed"
+                value={glideSpeed}
+                onChange={(event) => setGlideSpeed(event.target.value)}
+                unit={glideSpeedUnit}
+                units={speedUnits}
+                onUnitChange={(unit) => setGlideSpeedUnit(unit as SpeedUnit)}
+              />
+            </FieldGroup>
+          </ControlSection>
+          <ControlSection title="Time to climb">
+            <FieldGroup>
+              <ToolQuantityField
+                id="altitude-gain"
+                label="Altitude gain"
+                value={altitudeGain}
+                onChange={(event) => setAltitudeGain(event.target.value)}
+                unit={altitudeGainUnit}
+                units={distanceUnits}
+                onUnitChange={(unit) => setAltitudeGainUnit(unit as DistanceUnit)}
+              />
+              <ToolQuantityField
+                id="steady-roc"
+                label="Steady rate of climb"
+                value={steadyClimbRate}
+                onChange={(event) => setSteadyClimbRate(event.target.value)}
+                unit={steadyClimbRateUnit}
+                units={climbRateUnits}
+                onUnitChange={(unit) => setSteadyClimbRateUnit(unit as ClimbRateUnit)}
+              />
+            </FieldGroup>
+          </ControlSection>
         </div>
-      </div>
 
-      {/* Open Source Card */}
-      <OpenSourceCard />
-    </div>
+        <ToolError message={error} />
+        {climb && glide && timeToClimb && (
+          <>
+            <Separator className="my-6" />
+            <ToolMetrics>
+              <ToolMetric
+                label="Rate of climb"
+                value={`${climb.rateOfClimbMps.toFixed(2)} m/s`}
+                detail={`${climb.rateOfClimbFpm.toFixed(0)} ft/min`}
+                icon={PlaneTakeoff}
+              />
+              <ToolMetric
+                label="Climb angle"
+                value={`${climb.climbAngleDeg.toFixed(2)} deg`}
+                detail={`${climb.excessThrustN.toFixed(0)} N excess thrust`}
+                icon={Gauge}
+              />
+              <ToolMetric
+                label="Glide distance"
+                value={`${glide.glideDistanceKm.toFixed(2)} km`}
+                detail={`${glide.glideAngleDeg.toFixed(2)} deg glide angle`}
+                icon={Route}
+              />
+              <ToolMetric
+                label="Sink rate"
+                value={glide.sinkRateMps === null ? "N/A" : `${glide.sinkRateMps.toFixed(2)} m/s`}
+                detail={
+                  glide.sinkRateFpm === null ? "Glide speed not supplied" : `${glide.sinkRateFpm.toFixed(0)} ft/min`
+                }
+                icon={TrendingDown}
+              />
+              <ToolMetric
+                label="Time to climb"
+                value={`${timeToClimb.timeMinutes.toFixed(2)} min`}
+                detail={`${timeToClimb.timeSeconds.toFixed(0)} seconds`}
+                icon={Timer}
+              />
+            </ToolMetrics>
+          </>
+        )}
+      </ToolConsole>
+
+      <ToolOutput aria-label="climb-descent-performance result">
+        {climb && glide && timeToClimb ? (
+          <ToolVisual
+            title="Climb and glide performance"
+            label={`${climb.rateOfClimbMps.toFixed(2)} m/s ROC`}
+            description="Flight-path geometry and rate sensitivity preserve the existing interactive performance charts."
+          >
+            <ClimbDescentVisualization climb={climb} glide={glide} timeToClimb={timeToClimb} />
+          </ToolVisual>
+        ) : (
+          <ToolEmpty>Correct the inputs to restore the performance charts.</ToolEmpty>
+        )}
+      </ToolOutput>
+    </ToolPage>
+  );
+}
+
+function ControlSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2 className="text-foreground mb-4 text-base font-semibold">{title}</h2>
+      {children}
+    </section>
   );
 }

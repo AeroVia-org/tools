@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { getToolPageMetadata } from "../../components/tool-metadata";
 
-export const metadata: Metadata = {
-  title: "AeroVia - Hohmann Transfer Calculator",
-  description: "Calculate orbital transfer parameters for efficient spacecraft maneuvers",
-};
+export const metadata = getToolPageMetadata("hohmann-transfer");
 
-export default function HohmannTransferLayout({ children }: { children: React.ReactNode }) {
+export default function ToolLayout({ children }: { children: ReactNode }) {
   return children;
 }

@@ -1,168 +1,116 @@
 "use client";
 
-import { useRef, useEffect, useState, useCallback } from "react";
-import { RadarRangeResult } from "./logic";
+import type { RadarRangeResult } from "@packages/backend/tools/logic/radar-range";
 import type { InputUnits } from "./page";
 
 interface VisualizationProps {
   results: RadarRangeResult | null;
-  width?: number;
-  height?: number;
   displayRangeValue: string | undefined;
   displayUnit: InputUnits["range"] | undefined;
 }
 
-export default function RadarRangeVisualization({
-  results,
-  height = 350,
-  displayRangeValue,
-  displayUnit,
-}: VisualizationProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [dimensions, setDimensions] = useState({ width: 500, height: height });
+const MIN_SCALE_M = 1_000;
+const MAX_SCALE_M = 1_000_000;
 
-  // Handle resize
-  useEffect(() => {
-    const updateDimensions = () => {
-      if (containerRef.current) {
-        const { width: containerWidth } = containerRef.current.getBoundingClientRect();
-        const size = Math.min(containerWidth, height);
-        setDimensions({ width: containerWidth, height: size });
-      }
-    };
+const formatSi = (value: number, unit: string, digits = 2) =>
+  `${new Intl.NumberFormat("en-US", {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: digits,
+  }).format(value)} ${unit}`;
 
-    updateDimensions();
-    window.addEventListener("resize", updateDimensions);
-    return () => window.removeEventListener("resize", updateDimensions);
-  }, [height]);
+const formatRange = (rangeM: number) => {
+  if (rangeM >= 1_000_000) return formatSi(rangeM / 1_000_000, "Mm");
+  if (rangeM >= 1_000) return formatSi(rangeM / 1_000, "km");
+  return formatSi(rangeM, "m", 0);
+};
 
-  // Drawing function
-  const draw = useCallback(
-    (ctx: CanvasRenderingContext2D) => {
-      const { width, height: canvasHeight } = dimensions;
-      const centerX = width / 2;
-      const centerY = canvasHeight / 2;
-      const maxRadius = Math.min(centerX, centerY) * 0.85;
+const scaleRadius = (rangeM: number) => {
+  const minLog = Math.log10(MIN_SCALE_M);
+  const maxLog = Math.log10(MAX_SCALE_M);
+  const clampedLog = Math.min(maxLog, Math.max(minLog, Math.log10(rangeM)));
+  return 48 + ((clampedLog - minLog) / (maxLog - minLog)) * 126;
+};
 
-      // Clear canvas - background adapts to theme naturally
-      ctx.clearRect(0, 0, width, canvasHeight);
+export default function RadarRangeVisualization({ results, displayRangeValue, displayUnit }: VisualizationProps) {
+  if (!results) {
+    return (
+      <div className="flex min-h-[340px] items-center justify-center text-center">
+        <p className="text-muted-foreground text-sm">Enter radar parameters to see the detection range.</p>
+      </div>
+    );
+  }
 
-      // If no results, just display placeholder text centrally
-      if (!results) {
-        ctx.fillStyle = "#6b7280"; // text-muted-foreground equivalent
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.font = "14px sans-serif";
-        ctx.fillText("Enter parameters above to see visualization", centerX, centerY);
-        return;
-      }
-
-      // --- Draw Radar ---
-      const radarSize = Math.max(16, Math.min(width, canvasHeight) * 0.08);
-      ctx.beginPath();
-      ctx.arc(centerX, centerY, radarSize / 2, 0, Math.PI * 2);
-      ctx.fillStyle = "#3B82F6"; // blue-500
-      ctx.fill();
-      ctx.strokeStyle = "#1E40AF"; // blue-700
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // Label
-      ctx.fillStyle = "#3b82f6"; // primary color
-      ctx.textAlign = "center";
-      ctx.font = `bold ${Math.max(10, radarSize * 0.2)}px sans-serif`;
-      ctx.fillText("Radar", centerX, centerY + radarSize * 1.0);
-
-      // --- Draw Max Range Circle ---
-      const minVisualRadius = maxRadius * 0.05;
-      const rangeRadiusPx = Math.max(minVisualRadius, maxRadius);
-
-      ctx.beginPath();
-      ctx.arc(centerX, centerY, rangeRadiusPx, 0, Math.PI * 2);
-      ctx.strokeStyle = "#60A5FA"; // blue-400
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 4]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // --- Draw Target ---
-      const targetAngle = -Math.PI / 4;
-      const targetDistPx = rangeRadiusPx * 0.7;
-      const targetX = centerX + targetDistPx * Math.cos(targetAngle);
-      const targetY = centerY + targetDistPx * Math.sin(targetAngle);
-      const targetSize = Math.max(15, Math.min(width, canvasHeight) * 0.06);
-
-      ctx.beginPath();
-      ctx.moveTo(targetX, targetY - targetSize / 2);
-      ctx.lineTo(targetX - targetSize / 2, targetY + targetSize / 2);
-      ctx.lineTo(targetX + targetSize / 2, targetY + targetSize / 2);
-      ctx.closePath();
-      ctx.fillStyle = "#EF4444"; // red-500
-      ctx.fill();
-
-      // Label
-      ctx.fillStyle = "#ef4444"; // destructive color
-      ctx.textAlign = "center";
-      ctx.font = `bold ${Math.max(10, targetSize * 0.2)}px sans-serif`;
-      ctx.fillText("Target", targetX, targetY + targetSize * 1.1);
-
-      // --- Draw Range Label ---
-      const labelAngle = -Math.PI / 6;
-      const labelRadius = rangeRadiusPx + 15;
-      const labelX = centerX + labelRadius * Math.cos(labelAngle);
-      const labelY = centerY + labelRadius * Math.sin(labelAngle);
-
-      ctx.fillStyle = "#3b82f6"; // primary color (same as radar)
-      ctx.textAlign = labelX < centerX + 10 && labelX > centerX - 10 ? "center" : labelX > centerX ? "left" : "right";
-      ctx.textBaseline = "middle";
-      ctx.font = `bold ${Math.max(11, Math.min(width, canvasHeight) * 0.035)}px sans-serif`;
-
-      if (displayRangeValue !== undefined && displayUnit !== undefined) {
-        ctx.fillText(`Rmax: ${displayRangeValue} ${displayUnit}`, labelX, labelY);
-      } else {
-        ctx.fillText(`Rmax: N/A`, labelX, labelY);
-      }
-
-      // Draw line to label
-      if (rangeRadiusPx > minVisualRadius * 2) {
-        ctx.beginPath();
-        ctx.moveTo(centerX + rangeRadiusPx * Math.cos(labelAngle), centerY + rangeRadiusPx * Math.sin(labelAngle));
-        let lineEndX = labelX;
-        if (ctx.textAlign === "left") lineEndX -= 5;
-        if (ctx.textAlign === "right") lineEndX += 5;
-        ctx.lineTo(lineEndX, labelY);
-        ctx.strokeStyle = "#60A5FA"; // blue-400
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
-    },
-    [dimensions, results, displayUnit, displayRangeValue],
-  );
-
-  // Effect to handle drawing
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    // Optimize for high-res displays
-    const dpr = window.devicePixelRatio || 1;
-    const { width, height } = dimensions;
-
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    ctx.scale(dpr, dpr);
-
-    draw(ctx);
-  }, [dimensions, draw, results]);
+  const radius = scaleRadius(results.maxRangeM);
+  const targetAngle = -42 * (Math.PI / 180);
+  const targetRadius = radius * 0.78;
+  const targetX = 240 + Math.cos(targetAngle) * targetRadius;
+  const targetY = 190 + Math.sin(targetAngle) * targetRadius;
+  const displayedRange =
+    displayRangeValue && displayUnit ? `${displayRangeValue} ${displayUnit}` : formatRange(results.maxRangeM);
 
   return (
-    <div ref={containerRef} className="relative flex h-full w-full items-center justify-center">
-      <canvas ref={canvasRef} className="border-border rounded-lg border" />
+    <div className="min-w-0">
+      <svg
+        aria-label="Radar detection range sketch"
+        className="block h-[340px] w-full"
+        role="img"
+        viewBox="0 0 520 380"
+      >
+        <defs>
+          <radialGradient id="radar-range-fill" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.18" />
+            <stop offset="72%" stopColor="var(--primary)" stopOpacity="0.08" />
+            <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.02" />
+          </radialGradient>
+        </defs>
+
+        {[48, 90, 132, 174].map((ringRadius) => (
+          <circle
+            key={ringRadius}
+            cx="240"
+            cy="190"
+            r={ringRadius}
+            className="stroke-border fill-none"
+            strokeDasharray="4 7"
+            strokeWidth="1.5"
+          />
+        ))}
+
+        <circle cx="240" cy="190" r={radius} fill="url(#radar-range-fill)" className="stroke-primary" strokeWidth="3" />
+        <line x1="240" y1="190" x2={targetX} y2={targetY} className="stroke-primary/70" strokeDasharray="5 6" />
+        <circle cx="240" cy="190" r="17" className="fill-primary stroke-primary" strokeWidth="2" />
+        <path d="M 240 178 L 251 205 L 229 205 Z" className="fill-primary-foreground" />
+
+        <path
+          d={`M ${targetX} ${targetY - 13} L ${targetX - 13} ${targetY + 12} L ${targetX + 13} ${targetY + 12} Z`}
+          className="fill-destructive"
+        />
+
+        <text x="240" y="226" textAnchor="middle" className="fill-foreground text-[13px] font-semibold">
+          Radar
+        </text>
+        <text x={targetX} y={targetY + 34} textAnchor="middle" className="fill-foreground text-[12px] font-semibold">
+          Target
+        </text>
+        <text x="240" y="32" textAnchor="middle" className="fill-foreground text-[18px] font-semibold">
+          Rmax {displayedRange}
+        </text>
+
+        <g className="fill-muted-foreground text-[11px]">
+          <text x="294" y="186">
+            1 km
+          </text>
+          <text x="336" y="186">
+            10 km
+          </text>
+          <text x="378" y="186">
+            100 km
+          </text>
+          <text x="420" y="186">
+            1000 km
+          </text>
+        </g>
+      </svg>
     </div>
   );
 }

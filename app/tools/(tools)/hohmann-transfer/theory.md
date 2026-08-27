@@ -1,20 +1,43 @@
-- A **Hohmann transfer** is an orbital maneuver using two engine impulses (burns) to move between two coplanar circular orbits.
+A Hohmann transfer is a two-impulse maneuver between two coplanar circular orbits. The first burn places the spacecraft on an elliptical transfer orbit tangent to the starting orbit, and the second burn circularizes at the target orbit. This calculator reports the ideal total delta-v and transfer time for that two-burn transfer.
 
-- It is generally the most fuel-efficient two-burn maneuver for this type of transfer.
+## Governing Equations
 
-- The transfer occurs along an elliptical orbit that is tangential to both the initial and final circular orbits.
+For circular orbit radii $r_1$ and $r_2$, the transfer semi-major axis is
 
-- **ΔV₁**: First burn (at periapsis or apoapsis of the transfer ellipse) changes the spacecraft's velocity to enter the transfer ellipse from the initial orbit.
+$$
+a_t = \frac{r_1 + r_2}{2}
+$$
 
-- **ΔV₂**: Second burn (at the opposite apsis of the transfer ellipse) changes velocity again to match the final circular orbit.
+Circular speed at radius $r$ is
 
-- **Altitude vs. Distance:** This calculator supports two input modes:
-  - **Altitude**: Height above Earth's surface (e.g., 400 km for LEO)
-  - **Distance**: Measured from Earth's center (e.g., 6771 km for LEO)
-  - _Conversion_: Distance = Altitude + Earth radius (6371 km)
+$$
+v_c = \sqrt{\frac{\mu}{r}}
+$$
 
-- Assumes instantaneous velocity changes (impulsive burns) and neglects atmospheric drag and gravitational perturbations.
+The transfer speed at either apsis comes from the vis-viva equation:
 
-- Calculations are specific to transfers around Earth.
+$$
+v_t = \sqrt{\mu\left(\frac{2}{r} - \frac{1}{a_t}\right)}
+$$
 
-- **Transfer time** is half the orbital period of the transfer ellipse.
+The two impulse magnitudes are the speed differences at the starting and target radii. Transfer time is half the transfer ellipse period:
+
+$$
+t_t = \pi\sqrt{\frac{a_t^3}{\mu}}
+$$
+
+## Inputs and Units
+
+The calculator supports altitude above Earth or distance from Earth's center. Altitude inputs are converted by adding the Earth reference radius before the orbital calculation.
+
+## Assumptions and Limits
+
+- Orbits are circular, coplanar, and centered on Earth.
+- Burns are ideal impulsive velocity changes.
+- Atmospheric drag, launch losses, finite-burn steering, J2 perturbations, third-body gravity, and plane changes are not included.
+- Use patched-conic or numerical mission design tools for operational trajectory design.
+
+## References
+
+- Bate, Mueller, and White, _Fundamentals of Astrodynamics_.
+- Vallado, _Fundamentals of Astrodynamics and Applications_.

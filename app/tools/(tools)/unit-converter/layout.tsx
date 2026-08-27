@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { getToolPageMetadata } from "../../components/tool-metadata";
 
-export const metadata: Metadata = {
-  title: "AeroVia - Unit Converter",
-  description: "Convert between different measurement units for aerospace applications",
-};
+export const metadata = getToolPageMetadata("unit-converter");
 
-export default function UnitConverterLayout({ children }: { children: React.ReactNode }) {
+export default function ToolLayout({ children }: { children: ReactNode }) {
   return children;
 }

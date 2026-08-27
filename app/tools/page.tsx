@@ -1,40 +1,40 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import PageHeader from "@/components/PageHeader";
-import ToolCard from "./components/ToolCard";
-import ComingSoonCard from "./components/ComingSoonCard";
+import ToolCard from "./components/tool-card";
 import { Input } from "@packages/ui/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@packages/ui/components/ui/select";
-import { allTools, CATEGORY_OPTIONS, STATUS_OPTIONS, ToolCategoryOption, ToolStatusOption } from "./tools";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@packages/ui/components/ui/select";
+import { SectionDivider } from "@packages/ui/components/section-divider";
+import { CATEGORY_OPTIONS, ToolCategoryOption } from "@packages/backend/tools";
+import { allTools } from "./tools";
 
 export default function ToolsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<ToolCategoryOption>("All");
-  const [selectedStatus, setSelectedStatus] = useState<ToolStatusOption>("Active");
 
-  // Filter and group tools based on search query, category, and status
-  const groupedTools = useMemo(() => {
-    const filtered = allTools.filter(
-      (tool) =>
-        tool.status !== "Hidden" && // Hide tools marked as hidden
-        (tool.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          tool.description.toLowerCase().includes(searchQuery.toLowerCase())) &&
-        (selectedCategory === "All" || tool.category === selectedCategory) &&
-        (selectedStatus === "All" || tool.status === selectedStatus),
-    );
-
-    // Group tools by category
-    const grouped = filtered.reduce<Record<string, typeof allTools>>(
-      (acc, cur) => {
-        (acc[cur.category] ??= []).push(cur);
-        return acc;
-      },
-      {} as Record<string, typeof allTools>,
-    );
-
-    return grouped;
-  }, [searchQuery, selectedCategory, selectedStatus]);
+  const normalizedSearchQuery = searchQuery.toLowerCase();
+  const filteredTools = allTools.filter(
+    (tool) =>
+      tool.isVisible &&
+      (tool.title.toLowerCase().includes(normalizedSearchQuery) ||
+        tool.description.toLowerCase().includes(normalizedSearchQuery)) &&
+      (selectedCategory === "All" || tool.category === selectedCategory),
+  );
+  const groupedTools = filteredTools.reduce<Record<string, typeof allTools>>(
+    (acc, cur) => {
+      (acc[cur.category] ??= []).push(cur);
+      return acc;
+    },
+    {} as Record<string, typeof allTools>,
+  );
 
   return (
     <div className="mx-auto my-8 flex w-full max-w-7xl flex-col gap-8 px-4 lg:px-8">
@@ -45,36 +45,30 @@ export default function ToolsPage() {
 
       {/* Search and Filter Section */}
       <div className="mx-auto w-full max-w-xl">
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
           <Input
             type="text"
             placeholder="Search tools..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1"
+            className="w-full sm:flex-1"
           />
-          <Select value={selectedCategory} onValueChange={(value) => setSelectedCategory(value as ToolCategoryOption)}>
-            <SelectTrigger className="w-auto min-w-32">
+          <Select
+            items={CATEGORY_OPTIONS}
+            value={selectedCategory}
+            onValueChange={(value) => setSelectedCategory(value as ToolCategoryOption)}
+          >
+            <SelectTrigger className="w-full sm:w-auto sm:min-w-44">
               <SelectValue placeholder="Category" />
             </SelectTrigger>
             <SelectContent>
-              {CATEGORY_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={selectedStatus} onValueChange={(value) => setSelectedStatus(value as ToolStatusOption)}>
-            <SelectTrigger className="w-auto min-w-24">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              {STATUS_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                {CATEGORY_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </div>
@@ -82,29 +76,18 @@ export default function ToolsPage() {
 
       {/* Tools Grid */}
       {Object.keys(groupedTools).length > 0 ? (
-        <div className="space-y-8">
+        <div className="flex flex-col gap-4">
           {Object.keys(groupedTools)
             .sort()
             .map((category) => (
-              <div key={category}>
-                {/* Category Divider */}
-                <div className="text-muted-foreground mb-6 flex items-center gap-2 py-1 text-xs font-semibold tracking-wide uppercase">
-                  <span className="border-border flex-grow border-t" />
-                  <span className="px-1">{category}</span>
-                  <span className="border-border flex-grow border-t" />
-                </div>
-
-                {/* Tools Grid for this category */}
+              <section key={category} className="flex flex-col gap-4">
+                <SectionDivider>{category}</SectionDivider>
                 <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                  {groupedTools[category].map((tool) => {
-                    if (tool.status === "Active") {
-                      return <ToolCard key={tool.key} toolKey={tool.key} />;
-                    } else {
-                      return <ComingSoonCard key={tool.key} toolKey={tool.key} />;
-                    }
-                  })}
+                  {groupedTools[category].map((tool) => (
+                    <ToolCard key={tool.key} toolKey={tool.key} />
+                  ))}
                 </div>
-              </div>
+              </section>
             ))}
         </div>
       ) : (

@@ -1,199 +1,295 @@
 "use client";
 
-// TODO: Implement Range & Endurance Analysis Calculator
-// This tool focuses on mission performance and fuel optimization
+import { Clock, Fuel, Gauge, Route } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
-// CORE FUNCTIONALITY TO IMPLEMENT:
-// 1. Breguet Range Equation:
-//    - Range: R = (V/c)·(L/D)·ln(W₀/W₁)
-//    - Specific fuel consumption (SFC)
-//    - Lift-to-drag ratio (L/D)
-//    - Weight fraction (W₀/W₁)
-//    - Cruise velocity optimization
+import {
+  calculateRangeEndurance,
+  calculateRequiredFuelFractionForEndurance,
+  calculateRequiredFuelFractionForRange,
+} from "@packages/backend/tools/logic/range-endurance-analysis";
+import { FieldGroup } from "@packages/ui/components/ui/field";
+import { Separator } from "@packages/ui/components/ui/separator";
 
-// 2. Endurance Calculations:
-//    - Endurance: E = (1/c)·(L/D)·ln(W₀/W₁)
-//    - Maximum endurance conditions
-//    - Fuel flow analysis
-//    - Loiter performance
-//    - Holding pattern analysis
+import {
+  ToolConsole,
+  ToolEmpty,
+  ToolError,
+  ToolMetric,
+  ToolMetrics,
+  ToolNumberField,
+  ToolOutput,
+  ToolPage,
+  ToolQuantityField,
+  ToolVisual,
+} from "../../components/tool-page";
+import { useToolUnitPreference } from "../../components/use-tool-unit-preference";
+import { RangeEnduranceVisualization } from "./visualization";
 
-// 3. Mission Analysis:
-//    - Range-payload diagrams
-//    - Fuel weight fractions
-//    - Reserve fuel requirements
-//    - Mission profile optimization
-//    - Multi-leg missions
+type SpeedUnit = "m/s" | "kt";
+type RangeUnit = "km" | "nmi";
+type WeightUnit = "kg" | "N" | "lbf";
 
-// 4. Cruise Performance:
-//    - Optimal cruise altitude
-//    - Cruise speed optimization
-//    - Fuel flow vs. altitude
-//    - Range vs. payload trade-offs
-//    - Cost index optimization
+const weightUnits = ["kg", "N", "lbf"].map((value) => ({ value, label: value }));
+const speedUnits = ["m/s", "kt"].map((value) => ({ value, label: value }));
+const rangeUnits = ["km", "nmi"].map((value) => ({ value, label: value }));
+const formatInputValue = (value: number) =>
+  Number.isInteger(value)
+    ? value.toString()
+    : new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 }).format(value).replace(/,/g, "");
+const weightToN = (value: number, unit: WeightUnit) =>
+  unit === "kg" ? value * 9.80665 : unit === "lbf" ? value * 4.4482216152605 : value;
+const speedToMps = (value: number, unit: SpeedUnit) => (unit === "kt" ? value * 0.514444444 : value);
+const rangeToKm = (value: number, unit: RangeUnit) => (unit === "nmi" ? value * 1.852 : value);
 
-// INPUT PARAMETERS TO INCLUDE:
-// - Aircraft weight (W₀, W₁)
-// - Wing area (S)
-// - Specific fuel consumption (c)
-// - Lift-to-drag ratio (L/D)
-// - Cruise velocity (V)
-// - Altitude
-// - Temperature
-// - Payload weight
-// - Reserve fuel requirements
-
-// CALCULATION METHODS TO IMPLEMENT:
-// 1. Range Calculations:
-//    - Breguet range: R = (V/c)·(L/D)·ln(W₀/W₁)
-//    - Specific range: SR = V/(c·W)
-//    - Range factor: RF = (V/c)·(L/D)
-
-// 2. Endurance Calculations:
-//    - Breguet endurance: E = (1/c)·(L/D)·ln(W₀/W₁)
-//    - Specific endurance: SE = 1/(c·W)
-//    - Endurance factor: EF = (1/c)·(L/D)
-
-// 3. Fuel Analysis:
-//    - Fuel weight: Wfuel = W₀ - W₁
-//    - Fuel fraction: Wfuel/W₀
-//    - Fuel flow: ṁ = c·W
-//    - Fuel consumption rate
-
-// 4. Mission Optimization:
-//    - Range-payload analysis
-//    - Fuel weight optimization
-//    - Cruise condition optimization
-//    - Multi-leg mission planning
-
-// EDUCATIONAL CONTENT TO INCLUDE:
-// - Breguet range equation derivation
-// - Endurance optimization theory
-// - Mission planning methodology
-// - Fuel consumption analysis
-// - Cruise performance optimization
-// - Range-payload trade-offs
-// - Reserve fuel requirements
-
-// VISUALIZATION FEATURES:
-// - Range-payload diagrams
-//    - Endurance vs. payload plots
-//    - Fuel consumption curves
-//    - Cruise performance charts
-//    - Mission profile visualization
-//    - Optimization trade-off analysis
-//    - Multi-leg mission planning
-
-// EXAMPLE CALCULATIONS TO SUPPORT:
-// - Commercial airliner missions
-// - Business jet range analysis
-// - Military mission planning
-// - General aviation cross-country
-// - UAV endurance optimization
-
-// INTEGRATION POINTS:
-// - ISA Calculator (atmospheric conditions)
-// - Aircraft Performance Basics (L/D optimization)
-// - Aircraft Weight Calculator (weight analysis)
-// - Climb/Descent Performance (mission phases)
-// - Performance Envelopes (cruise limits)
-
-// VALIDATION DATA:
-// - Real aircraft range data
-// - Industry standard SFC values
-// - Flight test data
-// - Manufacturer specifications
-// - Mission planning standards
-
-// TODO: Create logic.ts with range/endurance calculation functions
-// TODO: Create Theory.tsx with comprehensive educational content
-// TODO: Implement interactive range-payload diagrams
-// TODO: Add mission planning tools
-// TODO: Include fuel optimization analysis
-// TODO: Add multi-leg mission support
-// TODO: Implement export functionality for mission reports
-
-import { FaRoute, FaCalculator } from "react-icons/fa";
-import ToolTitle from "../../components/ToolTitle";
-import OpenSourceCard from "../../components/OpenSourceCard";
+function calculateRangeState(values: {
+  initialWeight: string;
+  initialWeightUnit: WeightUnit;
+  finalWeight: string;
+  finalWeightUnit: WeightUnit;
+  cruiseSpeed: string;
+  cruiseSpeedUnit: SpeedUnit;
+  specificFuelConsumption: string;
+  liftToDragRatio: string;
+  targetRange: string;
+  targetRangeUnit: RangeUnit;
+  targetEnduranceHours: string;
+}) {
+  try {
+    const parsed = {
+      initialWeight: weightToN(Number.parseFloat(values.initialWeight), values.initialWeightUnit),
+      finalWeight: weightToN(Number.parseFloat(values.finalWeight), values.finalWeightUnit),
+      cruiseSpeed: speedToMps(Number.parseFloat(values.cruiseSpeed), values.cruiseSpeedUnit),
+      specificFuelConsumption: Number.parseFloat(values.specificFuelConsumption),
+      liftToDragRatio: Number.parseFloat(values.liftToDragRatio),
+    };
+    const targetRange = rangeToKm(Number.parseFloat(values.targetRange), values.targetRangeUnit);
+    const targetEndurance = Number.parseFloat(values.targetEnduranceHours);
+    if (Object.values(parsed).some(Number.isNaN)) {
+      throw new Error("Enter valid numbers for the aircraft and cruise inputs.");
+    }
+    return {
+      result: calculateRangeEndurance(parsed),
+      rangeFuel: Number.isNaN(targetRange)
+        ? null
+        : calculateRequiredFuelFractionForRange({
+            targetRangeKm: targetRange,
+            cruiseSpeed: parsed.cruiseSpeed,
+            specificFuelConsumption: parsed.specificFuelConsumption,
+            liftToDragRatio: parsed.liftToDragRatio,
+          }),
+      enduranceFuel: Number.isNaN(targetEndurance)
+        ? null
+        : calculateRequiredFuelFractionForEndurance({
+            targetEnduranceHours: targetEndurance,
+            specificFuelConsumption: parsed.specificFuelConsumption,
+            liftToDragRatio: parsed.liftToDragRatio,
+          }),
+      error: null,
+    };
+  } catch (error) {
+    return {
+      result: null,
+      rangeFuel: null,
+      enduranceFuel: null,
+      error: error instanceof Error ? error.message : "Unable to calculate range and endurance.",
+    };
+  }
+}
 
 export default function RangeEnduranceAnalysisPage() {
+  const { unitSystem, isResolved: isUnitPreferenceResolved } = useToolUnitPreference();
+  const hasAppliedResolvedUnitPreference = useRef(isUnitPreferenceResolved);
+  const hasEditedInputs = useRef(false);
+  const [initialWeight, setInitialWeight] = useState("80000");
+  const [initialWeightUnit, setInitialWeightUnit] = useState<WeightUnit>(unitSystem === "imperial" ? "lbf" : "kg");
+  const [finalWeight, setFinalWeight] = useState("60000");
+  const [finalWeightUnit, setFinalWeightUnit] = useState<WeightUnit>(unitSystem === "imperial" ? "lbf" : "kg");
+  const [cruiseSpeed, setCruiseSpeed] = useState("230");
+  const [cruiseSpeedUnit, setCruiseSpeedUnit] = useState<SpeedUnit>(unitSystem === "imperial" ? "kt" : "m/s");
+  const [specificFuelConsumption, setSpecificFuelConsumption] = useState("0.6");
+  const [liftToDragRatio, setLiftToDragRatio] = useState("17");
+  const [targetRange, setTargetRange] = useState("5000");
+  const [targetRangeUnit, setTargetRangeUnit] = useState<RangeUnit>(unitSystem === "imperial" ? "nmi" : "km");
+  const [targetEnduranceHours, setTargetEnduranceHours] = useState("5");
+
+  useEffect(() => {
+    if (!isUnitPreferenceResolved || hasAppliedResolvedUnitPreference.current || hasEditedInputs.current) return;
+    if (unitSystem === "imperial") {
+      setInitialWeightUnit("lbf");
+      setFinalWeightUnit("lbf");
+      setCruiseSpeed(formatInputValue(230 / 0.514444444));
+      setCruiseSpeedUnit("kt");
+      setTargetRange(formatInputValue(5000 / 1.852));
+      setTargetRangeUnit("nmi");
+    } else {
+      setInitialWeightUnit("kg");
+      setFinalWeightUnit("kg");
+      setCruiseSpeed("230");
+      setCruiseSpeedUnit("m/s");
+      setTargetRange("5000");
+      setTargetRangeUnit("km");
+    }
+    hasAppliedResolvedUnitPreference.current = true;
+  }, [isUnitPreferenceResolved, unitSystem]);
+
+  const markEdited = () => {
+    hasEditedInputs.current = true;
+  };
+  const { result, rangeFuel, enduranceFuel, error } = calculateRangeState({
+    initialWeight,
+    initialWeightUnit,
+    finalWeight,
+    finalWeightUnit,
+    cruiseSpeed,
+    cruiseSpeedUnit,
+    specificFuelConsumption,
+    liftToDragRatio,
+    targetRange,
+    targetRangeUnit,
+    targetEnduranceHours,
+  });
+
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Title */}
-      <ToolTitle toolKey="range-endurance-analysis" />
+    <ToolPage toolKey="range-endurance-analysis">
+      <ToolConsole>
+        <FieldGroup>
+          <ToolQuantityField
+            id="range-initial-weight"
+            label="Initial weight"
+            value={initialWeight}
+            onChange={(event) => {
+              markEdited();
+              setInitialWeight(event.target.value);
+            }}
+            unit={initialWeightUnit}
+            units={weightUnits}
+            onUnitChange={(value) => {
+              markEdited();
+              setInitialWeightUnit(value as WeightUnit);
+            }}
+          />
+          <ToolQuantityField
+            id="range-final-weight"
+            label="Final weight"
+            value={finalWeight}
+            onChange={(event) => {
+              markEdited();
+              setFinalWeight(event.target.value);
+            }}
+            unit={finalWeightUnit}
+            units={weightUnits}
+            onUnitChange={(value) => {
+              markEdited();
+              setFinalWeightUnit(value as WeightUnit);
+            }}
+          />
+          <ToolQuantityField
+            id="range-cruise-speed"
+            label="Cruise speed"
+            value={cruiseSpeed}
+            onChange={(event) => {
+              markEdited();
+              setCruiseSpeed(event.target.value);
+            }}
+            unit={cruiseSpeedUnit}
+            units={speedUnits}
+            onUnitChange={(value) => {
+              markEdited();
+              setCruiseSpeedUnit(value as SpeedUnit);
+            }}
+          />
+          <ToolNumberField
+            id="range-lift-drag"
+            label="Lift-to-drag ratio"
+            unit="L/D"
+            value={liftToDragRatio}
+            onChange={(event) => {
+              markEdited();
+              setLiftToDragRatio(event.target.value);
+            }}
+          />
+          <ToolNumberField
+            id="range-sfc"
+            label="Specific fuel consumption"
+            unit="1/hr"
+            value={specificFuelConsumption}
+            onChange={(event) => {
+              markEdited();
+              setSpecificFuelConsumption(event.target.value);
+            }}
+          />
+          <ToolQuantityField
+            id="range-target"
+            label="Target range"
+            value={targetRange}
+            onChange={(event) => {
+              markEdited();
+              setTargetRange(event.target.value);
+            }}
+            unit={targetRangeUnit}
+            units={rangeUnits}
+            onUnitChange={(value) => {
+              markEdited();
+              setTargetRangeUnit(value as RangeUnit);
+            }}
+          />
+          <ToolNumberField
+            id="range-target-endurance"
+            label="Target endurance"
+            unit="hr"
+            value={targetEnduranceHours}
+            onChange={(event) => {
+              markEdited();
+              setTargetEnduranceHours(event.target.value);
+            }}
+          />
+        </FieldGroup>
+        <ToolError message={error} />
+      </ToolConsole>
 
-      <div className="container mx-auto">
-        <div className="mt-8 py-16 text-center">
-          <FaRoute className="text-muted-foreground mx-auto mb-6 text-6xl" />
-          <h2 className="text-foreground mb-4 text-2xl font-bold">Range & Endurance Analysis</h2>
-          <p className="text-muted-foreground mx-auto mb-8 max-w-2xl text-lg">
-            Calculate aircraft range and endurance using Breguet equations, optimal cruise conditions, and fuel flow
-            analysis.
-          </p>
-
-          <div className="bg-card border-border mx-auto max-w-4xl rounded-lg border p-8 text-left">
-            <h3 className="text-foreground mb-4 flex items-center gap-2 text-xl font-semibold">
-              <FaCalculator className="text-primary" />
-              Planned Features
-            </h3>
-
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <div>
-                <h4 className="text-foreground mb-3 font-semibold">Range Analysis</h4>
-                <ul className="text-muted-foreground space-y-1 text-sm">
-                  <li>• Breguet range equation</li>
-                  <li>• Specific range calculations</li>
-                  <li>• Range factor analysis</li>
-                  <li>• Cruise velocity optimization</li>
-                  <li>• Range-payload diagrams</li>
-                </ul>
-              </div>
-
-              <div>
-                <h4 className="text-foreground mb-3 font-semibold">Endurance Analysis</h4>
-                <ul className="text-muted-foreground space-y-1 text-sm">
-                  <li>• Breguet endurance equation</li>
-                  <li>• Maximum endurance conditions</li>
-                  <li>• Specific endurance</li>
-                  <li>• Loiter performance</li>
-                  <li>• Holding pattern analysis</li>
-                </ul>
-              </div>
-
-              <div>
-                <h4 className="text-foreground mb-3 font-semibold">Mission Planning</h4>
-                <ul className="text-muted-foreground space-y-1 text-sm">
-                  <li>• Multi-leg missions</li>
-                  <li>• Fuel weight optimization</li>
-                  <li>• Reserve fuel requirements</li>
-                  <li>• Mission profile analysis</li>
-                  <li>• Cost optimization</li>
-                </ul>
-              </div>
-
-              <div>
-                <h4 className="text-foreground mb-3 font-semibold">Cruise Performance</h4>
-                <ul className="text-muted-foreground space-y-1 text-sm">
-                  <li>• Optimal cruise altitude</li>
-                  <li>• Cruise speed optimization</li>
-                  <li>• Fuel flow analysis</li>
-                  <li>• Performance trade-offs</li>
-                  <li>• Cost index optimization</li>
-                </ul>
-              </div>
-            </div>
+      <ToolOutput aria-label="Range and endurance result">
+        {result ? (
+          <div className="grid min-w-0 gap-6">
+            <ToolVisual
+              title="Breguet fuel check"
+              label={`${result.rangeKm.toLocaleString(undefined, { maximumFractionDigits: 0 })} km`}
+              description="The existing comparison shows available fuel against the fractions required for the target range and endurance."
+            >
+              <RangeEnduranceVisualization result={result} rangeFuel={rangeFuel} enduranceFuel={enduranceFuel} />
+            </ToolVisual>
+            <Separator />
+            <ToolMetrics>
+              <ToolMetric
+                icon={Route}
+                label="Range"
+                value={`${result.rangeKm.toLocaleString(undefined, { maximumFractionDigits: 0 })} km`}
+                detail={`${result.rangeNm.toFixed(0)} nautical miles`}
+              />
+              <ToolMetric
+                icon={Clock}
+                label="Endurance"
+                value={`${result.enduranceHours.toFixed(2)} hr`}
+                detail={`${result.enduranceMinutes.toFixed(0)} minutes`}
+              />
+              <ToolMetric
+                icon={Fuel}
+                label="Fuel fraction"
+                value={`${(result.fuelFraction * 100).toFixed(1)}%`}
+                detail={`Wi/Wf = ${result.weightRatio.toFixed(3)}`}
+              />
+              <ToolMetric
+                icon={Gauge}
+                label="Cruise efficiency"
+                value={`${result.liftToDragRatio.toFixed(1)} L/D`}
+                detail={`SFC ${result.specificFuelConsumption.toFixed(3)} 1/hr`}
+              />
+            </ToolMetrics>
           </div>
-
-          <div className="text-muted-foreground mt-8 text-sm">
-            <p>This tool provides comprehensive range and endurance analysis</p>
-            <p>for mission planning, aircraft design, and operational optimization.</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Open Source Card */}
-      <OpenSourceCard />
-    </div>
+        ) : (
+          <ToolEmpty>Correct the inputs to restore the Breguet fuel comparison.</ToolEmpty>
+        )}
+      </ToolOutput>
+    </ToolPage>
   );
 }

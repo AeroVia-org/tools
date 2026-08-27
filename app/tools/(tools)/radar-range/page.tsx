@@ -1,57 +1,42 @@
 "use client";
 
-// TODO: Add comprehensive math equation explanations in the Theory section
-// All mathematical formulas and conversion factors used in this tool must be clearly
-// explained with proper derivations so users understand the underlying calculations.
-
+import { Crosshair, Radar, Ruler, Waves } from "lucide-react";
 import { useState } from "react";
-import { FaBullseye } from "react-icons/fa";
+
 import {
   calculateRadarRange,
-  RadarRangeResult,
-  convertPowerToW,
-  convertGainToLinear,
   convertFrequencyToHz,
+  convertGainToLinear,
+  convertPowerToW,
   convertRcsToM2,
   convertSignalToW,
-} from "./logic";
+  type RadarRangeResult,
+} from "@packages/backend/tools/logic/radar-range";
+import { Field, FieldGroup, FieldLabel } from "@packages/ui/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@packages/ui/components/ui/select";
+import { Separator } from "@packages/ui/components/ui/separator";
+
+import {
+  ToolConsole,
+  ToolEmpty,
+  ToolError,
+  ToolMetric,
+  ToolMetrics,
+  ToolOutput,
+  ToolPage,
+  ToolQuantityField,
+  ToolVisual,
+} from "../../components/tool-page";
 import Visualization from "./visualization";
-import Theory from "../../components/Theory";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@packages/ui/components/ui/select";
-import { Input } from "@packages/ui/components/ui/input";
-import { Label } from "@packages/ui/components/ui/label";
-import ToolTitle from "../../components/ToolTitle";
-import OpenSourceCard from "../../components/OpenSourceCard";
 
-// Placeholder examples mapped to units
-const powerPlaceholders: Record<InputUnits["power"], string> = {
-  W: "e.g., 1000000", // 1 MW
-  kW: "e.g., 1000", // 1 MW
-  MW: "e.g., 1", // 1 MW
-};
-
-const gainPlaceholders: Record<InputUnits["gain"], string> = {
-  dBi: "e.g., 30", // ~1000 linear
-  linear: "e.g., 1000", // 30 dBi
-};
-
-const frequencyPlaceholders: Record<InputUnits["frequency"], string> = {
-  MHz: "e.g., 1000", // 1 GHz
-  GHz: "e.g., 1", // 1 GHz
-};
-
-const rcsPlaceholders: Record<InputUnits["rcs"], string> = {
-  "m²": "e.g., 1", // 1 m² = 0 dBsm
-  dBsm: "e.g., 0", // 0 dBsm = 1 m²
-};
-
-const minSignalPlaceholders: Record<InputUnits["minSignal"], string> = {
-  W: "e.g., 1e-13", // -100 dBm
-  mW: "e.g., 1e-10", // -100 dBm
-  dBm: "e.g., -100", // -100 dBm
-};
-
-type InputUnits = {
+export type InputUnits = {
   power: "W" | "kW" | "MW";
   gain: "dBi" | "linear";
   frequency: "MHz" | "GHz";
@@ -60,16 +45,72 @@ type InputUnits = {
   range: "m" | "km" | "mi" | "nmi";
 };
 
-// Export the type so it can be imported elsewhere
-export type { InputUnits };
+const powerUnits = ["W", "kW", "MW"].map((value) => ({ value, label: value }));
+const gainUnits = [
+  { value: "dBi", label: "dBi" },
+  { value: "linear", label: "Linear" },
+];
+const frequencyUnits = ["MHz", "GHz"].map((value) => ({ value, label: value }));
+const rcsUnits = ["m²", "dBsm"].map((value) => ({ value, label: value }));
+const signalUnits = ["W", "mW", "dBm"].map((value) => ({ value, label: value }));
+const rangeUnits = [
+  { value: "km", label: "Kilometers (km)" },
+  { value: "mi", label: "Miles (mi)" },
+  { value: "nmi", label: "Nautical miles (nmi)" },
+  { value: "m", label: "Meters (m)" },
+];
+
+function calculateRadarState(
+  values: {
+    transmitPower: string;
+    antennaGain: string;
+    frequency: string;
+    rcs: string;
+    minDetectableSignal: string;
+  },
+  units: InputUnits,
+): { results: RadarRangeResult | null; error: string | null } {
+  try {
+    const parsed = {
+      power: Number.parseFloat(values.transmitPower),
+      gain: Number.parseFloat(values.antennaGain),
+      frequency: Number.parseFloat(values.frequency),
+      rcs: Number.parseFloat(values.rcs),
+      signal: Number.parseFloat(values.minDetectableSignal),
+    };
+    if (Object.values(parsed).some(Number.isNaN)) throw new Error("Enter valid numbers for all radar inputs.");
+    return {
+      results: calculateRadarRange(
+        convertPowerToW(parsed.power, units.power),
+        convertGainToLinear(parsed.gain, units.gain),
+        convertFrequencyToHz(parsed.frequency, units.frequency),
+        convertRcsToM2(parsed.rcs, units.rcs),
+        convertSignalToW(parsed.signal, units.minSignal),
+      ),
+      error: null,
+    };
+  } catch (error) {
+    return {
+      results: null,
+      error: error instanceof Error ? error.message : "Unable to calculate radar range.",
+    };
+  }
+}
+
+function formatRange(rangeM: number, unit: InputUnits["range"]) {
+  const values = { m: rangeM, km: rangeM / 1000, mi: rangeM / 1609.34, nmi: rangeM / 1852 };
+  return values[unit].toLocaleString(undefined, {
+    minimumFractionDigits: unit === "m" ? 0 : 2,
+    maximumFractionDigits: unit === "m" ? 0 : 2,
+  });
+}
 
 export default function RadarRangePage() {
-  // Input state
-  const [transmitPower, setTransmitPower] = useState<string>("1000"); // W
-  const [antennaGain, setAntennaGain] = useState<string>("30"); // dBi
-  const [frequency, setFrequency] = useState<string>("1000"); // MHz
-  const [rcs, setRcs] = useState<string>("1"); // m²
-  const [minDetectableSignal, setMinDetectableSignal] = useState<string>("-100"); // dBm
+  const [transmitPower, setTransmitPower] = useState("1000");
+  const [antennaGain, setAntennaGain] = useState("30");
+  const [frequency, setFrequency] = useState("1");
+  const [rcs, setRcs] = useState("1");
+  const [minDetectableSignal, setMinDetectableSignal] = useState("-100");
   const [units, setUnits] = useState<InputUnits>({
     power: "kW",
     gain: "dBi",
@@ -78,303 +119,131 @@ export default function RadarRangePage() {
     minSignal: "dBm",
     range: "km",
   });
+  const { results, error } = calculateRadarState(
+    { transmitPower, antennaGain, frequency, rcs, minDetectableSignal },
+    units,
+  );
+  const displayRange = results ? formatRange(results.maxRangeM, units.range) : undefined;
 
-  // Derived calculation from inputs (no effect-driven state)
-  const { results, error }: { results: RadarRangeResult | null; error: string | null } = (() => {
-    const powerNum = parseFloat(transmitPower);
-    const gainNum = parseFloat(antennaGain);
-    const freqNum = parseFloat(frequency);
-    const rcsNum = parseFloat(rcs);
-    const signalNum = parseFloat(minDetectableSignal);
-    if (isNaN(powerNum) || isNaN(gainNum) || isNaN(freqNum) || isNaN(rcsNum) || isNaN(signalNum)) {
-      return {
-        results: null,
-        error: "Please enter valid numbers for all inputs.",
-      };
-    }
-    try {
-      // Convert inputs to SI units using helpers from logic.ts
-      const powerW = convertPowerToW(powerNum, units.power);
-      const gainLinear = convertGainToLinear(gainNum, units.gain);
-      const frequencyHz = convertFrequencyToHz(freqNum, units.frequency);
-      const rcsM2 = convertRcsToM2(rcsNum, units.rcs);
-      const minSignalW = convertSignalToW(signalNum, units.minSignal);
-      const calculatedResult = calculateRadarRange(powerW, gainLinear, frequencyHz, rcsM2, minSignalW);
-      return { results: calculatedResult, error: null };
-    } catch (err) {
-      if (err instanceof Error) {
-        return { results: null, error: err.message };
-      }
-      return {
-        results: null,
-        error: "An unknown error occurred during calculation.",
-      };
-    }
-  })();
-
-  const formattedResults = (() => {
-    if (!results) return null;
-    // Convert results (which are in SI - meters) to selected display unit
-    const rangeM = results.maxRangeM;
-    let displayRange: string;
-    switch (units.range) {
-      case "m":
-        displayRange = rangeM.toFixed(0);
-        break;
-      case "km":
-        displayRange = (rangeM / 1000).toFixed(2);
-        break;
-      case "mi":
-        displayRange = (rangeM / 1609.34).toFixed(2);
-        break;
-      case "nmi":
-        displayRange = (rangeM / 1852).toFixed(2);
-        break;
-      default:
-        displayRange = rangeM.toFixed(0); // Default to meters
-    }
-
-    return {
-      displayRange: displayRange,
-      // Keep other intermediate results if needed for display later
-      wavelength: results.wavelengthM.toExponential(3),
-    };
-  })();
+  const setUnit = <K extends keyof InputUnits>(key: K, value: string) =>
+    setUnits((current) => ({ ...current, [key]: value as InputUnits[K] }));
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Title */}
-      <ToolTitle toolKey="radar-range" />
+    <ToolPage toolKey="radar-range">
+      <ToolConsole>
+        <FieldGroup>
+          <ToolQuantityField
+            id="radar-transmit-power"
+            label="Transmit power"
+            value={transmitPower}
+            onChange={(event) => setTransmitPower(event.target.value)}
+            unit={units.power}
+            units={powerUnits}
+            onUnitChange={(value) => setUnit("power", value)}
+          />
+          <ToolQuantityField
+            id="radar-antenna-gain"
+            label="Antenna gain"
+            value={antennaGain}
+            onChange={(event) => setAntennaGain(event.target.value)}
+            unit={units.gain}
+            units={gainUnits}
+            onUnitChange={(value) => setUnit("gain", value)}
+          />
+          <ToolQuantityField
+            id="radar-frequency"
+            label="Frequency"
+            value={frequency}
+            onChange={(event) => setFrequency(event.target.value)}
+            unit={units.frequency}
+            units={frequencyUnits}
+            onUnitChange={(value) => setUnit("frequency", value)}
+          />
+          <ToolQuantityField
+            id="radar-rcs"
+            label="Target RCS"
+            value={rcs}
+            onChange={(event) => setRcs(event.target.value)}
+            unit={units.rcs}
+            units={rcsUnits}
+            onUnitChange={(value) => setUnit("rcs", value)}
+          />
+          <ToolQuantityField
+            id="radar-minimum-signal"
+            label="Minimum detectable signal"
+            value={minDetectableSignal}
+            onChange={(event) => setMinDetectableSignal(event.target.value)}
+            unit={units.minSignal}
+            units={signalUnits}
+            onUnitChange={(value) => setUnit("minSignal", value)}
+          />
+          <Field>
+            <FieldLabel htmlFor="radar-range-unit">Range display unit</FieldLabel>
+            <Select
+              items={rangeUnits}
+              value={units.range}
+              onValueChange={(value) => value !== null && setUnit("range", value)}
+            >
+              <SelectTrigger id="radar-range-unit" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {rangeUnits.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+        </FieldGroup>
+        <ToolError message={error} />
+      </ToolConsole>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Input and Results Panel */}
-        <div className="border-border bg-card rounded-lg border p-4 shadow-lg sm:p-6">
-          <p className="text-muted-foreground mb-4">
-            Estimate the maximum theoretical detection range of a radar system based on its parameters and target
-            characteristics. Assumes ideal conditions (free space, no losses).
-          </p>
-
-          {/* Input Grid */}
-          <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* Transmit Power */}
-            <div>
-              <Label htmlFor="power" className="mb-1">
-                Transmit Power (Pt)
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  type="number"
-                  id="power"
-                  value={transmitPower}
-                  onChange={(e) => setTransmitPower(e.target.value)}
-                  placeholder={powerPlaceholders[units.power]}
-                  className="mt-1"
-                />
-                <Select
-                  value={units.power}
-                  onValueChange={(value) => setUnits({ ...units, power: value as InputUnits["power"] })}
-                >
-                  <SelectTrigger className="w-20">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="W">W</SelectItem>
-                    <SelectItem value="kW">kW</SelectItem>
-                    <SelectItem value="MW">MW</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Antenna Gain */}
-            <div>
-              <Label htmlFor="gain" className="mb-1">
-                Antenna Gain (G)
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  type="number"
-                  id="gain"
-                  value={antennaGain}
-                  onChange={(e) => setAntennaGain(e.target.value)}
-                  placeholder={gainPlaceholders[units.gain]}
-                  className="mt-1"
-                />
-                <Select
-                  value={units.gain}
-                  onValueChange={(value) => setUnits({ ...units, gain: value as InputUnits["gain"] })}
-                >
-                  <SelectTrigger className="w-20">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="dBi">dBi</SelectItem>
-                    <SelectItem value="linear">Linear</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Frequency */}
-            <div>
-              <Label htmlFor="frequency" className="mb-1">
-                Frequency (f)
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  type="number"
-                  id="frequency"
-                  value={frequency}
-                  onChange={(e) => setFrequency(e.target.value)}
-                  placeholder={frequencyPlaceholders[units.frequency]}
-                  className="mt-1"
-                />
-                <Select
-                  value={units.frequency}
-                  onValueChange={(value) =>
-                    setUnits({
-                      ...units,
-                      frequency: value as InputUnits["frequency"],
-                    })
-                  }
-                >
-                  <SelectTrigger className="w-20">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="MHz">MHz</SelectItem>
-                    <SelectItem value="GHz">GHz</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Target RCS */}
-            <div>
-              <Label htmlFor="rcs" className="mb-1">
-                Target RCS (σ)
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  type="number"
-                  id="rcs"
-                  value={rcs}
-                  onChange={(e) => setRcs(e.target.value)}
-                  placeholder={rcsPlaceholders[units.rcs]}
-                  className="mt-1"
-                />
-                <Select
-                  value={units.rcs}
-                  onValueChange={(value) => setUnits({ ...units, rcs: value as InputUnits["rcs"] })}
-                >
-                  <SelectTrigger className="w-20">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="m²">m²</SelectItem>
-                    <SelectItem value="dBsm">dBsm</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Minimum Detectable Signal */}
-            <div className="sm:col-span-2">
-              <Label htmlFor="minSignal" className="mb-1">
-                Minimum Detectable Signal (Smin)
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  type="number"
-                  id="minSignal"
-                  value={minDetectableSignal}
-                  onChange={(e) => setMinDetectableSignal(e.target.value)}
-                  placeholder={minSignalPlaceholders[units.minSignal]}
-                  className="mt-1"
-                />
-                <Select
-                  value={units.minSignal}
-                  onValueChange={(value) =>
-                    setUnits({
-                      ...units,
-                      minSignal: value as InputUnits["minSignal"],
-                    })
-                  }
-                >
-                  <SelectTrigger className="w-20">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="W">W</SelectItem>
-                    <SelectItem value="mW">mW</SelectItem>
-                    <SelectItem value="dBm">dBm</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+      <ToolOutput aria-label="Radar range result">
+        {results && displayRange ? (
+          <div className="grid min-w-0 gap-6">
+            <ToolVisual
+              title="Theoretical detection range"
+              label={`${displayRange} ${units.range}`}
+              description="The existing range-ring view places a representative target inside the calculated free-space detection boundary."
+            >
+              <Visualization results={results} displayRangeValue={displayRange} displayUnit={units.range} />
+            </ToolVisual>
+            <Separator />
+            <ToolMetrics>
+              <ToolMetric
+                icon={Radar}
+                label="Maximum range"
+                value={`${displayRange} ${units.range}`}
+                detail="Ideal monostatic radar equation"
+              />
+              <ToolMetric
+                icon={Waves}
+                label="Wavelength"
+                value={`${results.wavelengthM.toExponential(3)} m`}
+                detail="Derived from the selected frequency"
+              />
+              <ToolMetric
+                icon={Ruler}
+                label="Antenna gain"
+                value={`${results.gainLinear.toLocaleString(undefined, { maximumFractionDigits: 1 })}×`}
+                detail="Linear power gain"
+              />
+              <ToolMetric
+                icon={Crosshair}
+                label="Target RCS"
+                value={`${results.rcsM2.toLocaleString(undefined, { maximumFractionDigits: 3 })} m²`}
+                detail="Equivalent radar cross-section"
+              />
+            </ToolMetrics>
           </div>
-
-          {error && (
-            <div className="bg-destructive/10 mb-4 rounded-md p-3">
-              <p className="text-destructive text-sm font-medium">
-                <span className="font-bold">Error:</span> {error}
-              </p>
-            </div>
-          )}
-
-          {/* Results Section */}
-          {formattedResults && !error && (
-            <div className="mt-6">
-              <h3 className="text-foreground mb-4 text-lg font-medium">Calculated Maximum Range (Rmax):</h3>
-              <div className="border-border bg-card rounded-lg border p-4">
-                <div className="flex items-center justify-center gap-4 text-center">
-                  <FaBullseye className="h-8 w-8 flex-shrink-0 text-blue-600 dark:text-blue-400" />
-                  <div className="text-2xl font-bold text-blue-700 dark:text-blue-300">
-                    {formattedResults.displayRange}
-                  </div>
-                  <Select
-                    value={units.range}
-                    onValueChange={(value) =>
-                      setUnits({
-                        ...units,
-                        range: value as InputUnits["range"],
-                      })
-                    }
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="km">Kilometers (km)</SelectItem>
-                      <SelectItem value="mi">Miles (mi)</SelectItem>
-                      <SelectItem value="nmi">Nautical Miles (nmi)</SelectItem>
-                      <SelectItem value="m">Meters (m)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Visualization Panel */}
-        <div className="border-border bg-card flex flex-col rounded-lg border p-4 shadow-lg sm:p-6">
-          <h2 className="text-foreground mb-4 text-xl font-semibold">Radar Range Visualization</h2>
-          <div className="flex-grow">
-            <Visualization
-              results={results}
-              displayRangeValue={formattedResults?.displayRange}
-              displayUnit={units.range}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Theory Section */}
-      <Theory toolKey="radar-range" />
-
-      {/* Open Source Card */}
-      <OpenSourceCard />
-    </div>
+        ) : (
+          <ToolEmpty>Correct the inputs to restore the radar-range visualization.</ToolEmpty>
+        )}
+      </ToolOutput>
+    </ToolPage>
   );
 }

@@ -23,14 +23,12 @@ export default function HomePage() {
               Discover calculators, simulators, and visualizations for aerospace engineering
             </p>
             <Button
-              asChild
+              render={<Link href="/tools" />}
               size="lg"
               className="group h-14 px-8 text-lg font-semibold shadow-lg transition-all hover:shadow-xl"
             >
-              <Link href="/tools" className="flex items-center gap-2">
-                <span>Explore Tools</span>
-                <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-              </Link>
+              <span>Explore Tools</span>
+              <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
             </Button>
           </div>
           <div className="from-primary/5 to-secondary/5 absolute inset-0 bg-gradient-to-r opacity-50" />
@@ -53,14 +51,14 @@ export default function HomePage() {
                 <div className="flex-1">
                   <h3 className="text-foreground mb-2 font-semibold">Add Tool Metadata</h3>
                   <p className="text-muted-foreground mb-3">
-                    Register your tool in <code className="bg-muted rounded px-2 py-1 text-sm">app/tools.ts</code>:
+                    Register your tool in{" "}
+                    <code className="bg-muted rounded px-2 py-1 text-sm">packages/backend/tools/catalog.ts</code>:
                   </p>
                   <pre className="bg-muted overflow-x-auto rounded-lg border p-4 text-sm">
                     <code>{`{
-  type: "active",
+  isVisible: true,
   key: "your-tool-key",
   title: "Your Tool Name",
-  icon: FaYourIcon,
   description: "Brief description of what the tool does",
   category: "Your Category",
   authors: ["your-author-id"],
@@ -77,7 +75,7 @@ export default function HomePage() {
                   <h3 className="text-foreground mb-2 font-semibold">Create Tool Structure</h3>
                   <p className="text-muted-foreground mb-3">
                     Create a folder at{" "}
-                    <code className="bg-muted rounded px-2 py-1 text-sm">app/(tools)/your-tool-key/</code> with:
+                    <code className="bg-muted rounded px-2 py-1 text-sm">app/tools/(tools)/your-tool-key/</code> with:
                   </p>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div className="bg-card flex items-center gap-3 rounded-lg border p-3">
@@ -95,31 +93,31 @@ export default function HomePage() {
                       </div>
                     </div>
                     <div className="bg-card flex items-center gap-3 rounded-lg border p-3">
-                      <Code className="text-primary h-5 w-5" />
-                      <div>
-                        <code className="text-sm font-medium">logic.ts</code>
-                        <p className="text-muted-foreground text-xs">Core calculation functions</p>
-                      </div>
-                    </div>
-                    <div className="bg-card flex items-center gap-3 rounded-lg border p-3">
-                      <TestTube className="text-primary h-5 w-5" />
-                      <div>
-                        <code className="text-sm font-medium">logic.test.ts</code>
-                        <p className="text-muted-foreground text-xs">Unit tests with Vitest</p>
-                      </div>
-                    </div>
-                    <div className="bg-card flex items-center gap-3 rounded-lg border p-3">
                       <FileText className="text-primary h-5 w-5" />
                       <div>
-                        <code className="text-sm font-medium">theory.tsx</code>
-                        <p className="text-muted-foreground text-xs">Educational theory and references</p>
+                        <code className="text-sm font-medium">theory.md</code>
+                        <p className="text-muted-foreground text-xs">Equations, assumptions, and references</p>
                       </div>
                     </div>
                     <div className="bg-card flex items-center gap-3 rounded-lg border p-3">
                       <BarChart3 className="text-primary h-5 w-5" />
                       <div>
                         <code className="text-sm font-medium">visualization.tsx</code>
-                        <p className="text-muted-foreground text-xs">Interactive visualizations/charts</p>
+                        <p className="text-muted-foreground text-xs">Interactive engineering visual</p>
+                      </div>
+                    </div>
+                    <div className="bg-card flex items-center gap-3 rounded-lg border p-3">
+                      <Code className="text-primary h-5 w-5" />
+                      <div>
+                        <code className="text-sm font-medium">packages/backend/tools/logic/…</code>
+                        <p className="text-muted-foreground text-xs">Shared deterministic calculation</p>
+                      </div>
+                    </div>
+                    <div className="bg-card flex items-center gap-3 rounded-lg border p-3">
+                      <TestTube className="text-primary h-5 w-5" />
+                      <div>
+                        <code className="text-sm font-medium">tool-operations.test.ts</code>
+                        <p className="text-muted-foreground text-xs">Trusted numerical verification</p>
                       </div>
                     </div>
                   </div>

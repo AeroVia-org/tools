@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { getToolPageMetadata } from "../../components/tool-metadata";
 
-export const metadata: Metadata = {
-  title: "AeroVia - Astronomical Unit Converter",
-  description: "Convert between AU, km, meters, light-years, parsecs, and lunar distance",
-};
+export const metadata = getToolPageMetadata("astronomical-unit-converter");
 
-export default function AstronomicalUnitConverterLayout({ children }: { children: React.ReactNode }) {
+export default function ToolLayout({ children }: { children: ReactNode }) {
   return children;
 }

@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { getToolPageMetadata } from "../../components/tool-metadata";
 
-export const metadata: Metadata = {
-  title: "AeroVia - Radar Range Equation Calculator",
-  description: "Estimate maximum radar detection range based on system parameters using the Radar Range Equation.",
-};
+export const metadata = getToolPageMetadata("radar-range");
 
-export default function RadarRangeLayout({ children }: { children: React.ReactNode }) {
+export default function ToolLayout({ children }: { children: ReactNode }) {
   return children;
 }

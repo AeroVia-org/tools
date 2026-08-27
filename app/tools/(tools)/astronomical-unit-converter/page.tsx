@@ -1,189 +1,171 @@
 "use client";
 
-// TODO: Add comprehensive math equation explanations in the Theory section
-// All mathematical formulas and conversion factors used in this tool must be clearly
-// explained with proper derivations so users understand the underlying calculations.
-
+import { ArrowLeftRight, Check, Copy, Ruler } from "lucide-react";
 import { useState } from "react";
-import { FaExchangeAlt, FaArrowRight, FaCopy, FaCheck } from "react-icons/fa";
-import { convertDistance, astronomicalUnits, AstronomicalUnit } from "./logic";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@packages/ui/components/ui/select";
-import { Input } from "@packages/ui/components/ui/input";
-import { Label } from "@packages/ui/components/ui/label";
-import ToolTitle from "../../components/ToolTitle";
-import OpenSourceCard from "../../components/OpenSourceCard";
 
-type ResultValue = number | null;
+import {
+  astronomicalUnits,
+  type AstronomicalUnit,
+  convertDistance,
+} from "@packages/backend/tools/logic/astronomical-unit-converter";
+import { Button } from "@packages/ui/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@packages/ui/components/ui/field";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@packages/ui/components/ui/input-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@packages/ui/components/ui/select";
+import { ToolError, ToolPage, ToolWide } from "../../components/tool-page";
+
+type ConversionState = { result: number | null; error: string | null };
+
+function calculateConversion(
+  inputValue: string,
+  fromUnit: AstronomicalUnit,
+  toUnit: AstronomicalUnit,
+): ConversionState {
+  if (inputValue.trim() === "") return { result: null, error: null };
+
+  const numeric = Number.parseFloat(inputValue);
+  if (Number.isNaN(numeric)) return { result: null, error: "Enter a valid distance." };
+
+  try {
+    return { result: fromUnit === toUnit ? numeric : convertDistance(numeric, fromUnit, toUnit), error: null };
+  } catch (caughtError) {
+    return {
+      result: null,
+      error: caughtError instanceof Error ? caughtError.message : "Unable to convert the distance.",
+    };
+  }
+}
+
+function formatResult(value: number | null) {
+  if (value === null) return "—";
+  return Number.isInteger(value)
+    ? value.toString()
+    : value
+        .toPrecision(10)
+        .replace(/\.0+$/, "")
+        .replace(/(\.\d*?)0+($|e)/, "$1$2");
+}
+
+function UnitSelect({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: AstronomicalUnit;
+  onChange: (value: AstronomicalUnit) => void;
+}) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Select value={value} onValueChange={(nextValue) => onChange(nextValue as AstronomicalUnit)}>
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {astronomicalUnits.map((unit) => (
+            <SelectItem key={unit} value={unit}>
+              {unit}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
 
 export default function AstronomicalUnitConverterPage() {
-  const [inputValue, setInputValue] = useState<string>("");
+  const [inputValue, setInputValue] = useState("");
   const [fromUnit, setFromUnit] = useState<AstronomicalUnit>(astronomicalUnits[0]);
   const [toUnit, setToUnit] = useState<AstronomicalUnit>(astronomicalUnits[1]);
-
   const [isCopied, setIsCopied] = useState(false);
 
-  // Derived conversion from current inputs and units (no effect-driven state)
-  const { resultValue, error }: { resultValue: ResultValue; error: string | null } = (() => {
-    const numeric = parseFloat(inputValue);
-    if (inputValue.trim() === "") {
-      return { resultValue: null, error: null };
-    }
-    if (isNaN(numeric)) {
-      return { resultValue: null, error: "Invalid number" };
-    }
-    if (fromUnit === toUnit) {
-      return { resultValue: numeric, error: null };
-    }
-    try {
-      const converted = convertDistance(numeric, fromUnit, toUnit);
-      return { resultValue: converted, error: null };
-    } catch (e) {
-      return { resultValue: null, error: e instanceof Error ? e.message : "Conversion error" };
-    }
-  })();
+  const { result, error } = calculateConversion(inputValue, fromUnit, toUnit);
+  const resultText = formatResult(result);
 
   const handleSwapUnits = () => {
-    const f = fromUnit;
     setFromUnit(toUnit);
-    setToUnit(f);
+    setToUnit(fromUnit);
   };
 
   const handleCopyResult = async () => {
-    if (resultValue === null || error) return;
+    if (result === null || error) return;
     try {
-      await navigator.clipboard.writeText(formattedResult());
+      await navigator.clipboard.writeText(resultText);
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 1500);
     } catch {
-      /* noop */
+      // Clipboard access can be unavailable in restricted browser contexts.
     }
   };
 
-  const formattedResult = () => {
-    if (resultValue === null) return "";
-    return Number.isInteger(resultValue)
-      ? resultValue.toString()
-      : resultValue
-          .toPrecision(10)
-          .replace(/\.0+$/, "")
-          .replace(/(\.\d*?)0+($|e)/, "$1$2");
-  };
-
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Title */}
-      <ToolTitle toolKey="astronomical-unit-converter" />
+    <ToolPage toolKey="astronomical-unit-converter">
+      <ToolWide aria-label="astronomical-unit-converter workspace">
+        <div className="grid items-end gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <FieldGroup className="grid gap-4 sm:grid-cols-2">
+            <UnitSelect id="from-unit" label="From" value={fromUnit} onChange={setFromUnit} />
+            <Field>
+              <FieldLabel htmlFor="input-value">Value</FieldLabel>
+              <InputGroup>
+                <InputGroupInput
+                  id="input-value"
+                  type="number"
+                  value={inputValue}
+                  onChange={(event) => setInputValue(event.target.value)}
+                  placeholder="Enter value"
+                />
+                <InputGroupAddon align="inline-end">{fromUnit}</InputGroupAddon>
+              </InputGroup>
+            </Field>
+          </FieldGroup>
 
-      <div className="border-border bg-card rounded-lg border p-6 shadow-lg">
-        <p className="text-muted-foreground mb-6">
-          Convert distances commonly used in astronomy and orbital mechanics. This tool uses precise IAU constants for
-          AU, light‑year, parsec, and mean lunar distance.
-        </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="Swap units"
+            title="Swap units"
+            disabled={fromUnit === toUnit}
+            onClick={handleSwapUnits}
+            className="mx-auto"
+          >
+            <ArrowLeftRight />
+          </Button>
 
-        <div className="space-y-6">
-          <div className="flex items-end gap-4">
-            <div className="flex-1">
-              <Label htmlFor="from-unit">From</Label>
-              <Select value={fromUnit} onValueChange={(v) => setFromUnit(v as AstronomicalUnit)}>
-                <SelectTrigger className="mt-1 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {astronomicalUnits.map((u: AstronomicalUnit) => (
-                    <SelectItem key={u} value={u}>
-                      {u}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex-shrink-0">
-              <button
-                onClick={handleSwapUnits}
-                title="Swap units"
-                disabled={fromUnit === toUnit}
-                className="text-muted-foreground hover:bg-accent hover:text-accent-foreground focus:ring-primary focus:ring-offset-background rounded-md p-2 transition focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+          <FieldGroup className="grid gap-4 sm:grid-cols-2">
+            <UnitSelect id="to-unit" label="To" value={toUnit} onChange={setToUnit} />
+            <Field>
+              <FieldLabel id="conversion-result-label">Result</FieldLabel>
+              <div
+                aria-labelledby="conversion-result-label"
+                aria-live="polite"
+                className="border-border bg-background flex h-10 min-w-0 items-center gap-3 rounded-md border px-3"
               >
-                <FaExchangeAlt className="h-5 w-5" />
-                <span className="sr-only">Swap units</span>
-              </button>
-            </div>
-
-            <div className="flex-1">
-              <Label htmlFor="to-unit">To</Label>
-              <Select value={toUnit} onValueChange={(v) => setToUnit(v as AstronomicalUnit)}>
-                <SelectTrigger className="mt-1 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {astronomicalUnits.map((u: AstronomicalUnit) => (
-                    <SelectItem key={u} value={u}>
-                      {u}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="flex items-end gap-4">
-            <div className="flex-1">
-              <Label htmlFor="input-value">Value</Label>
-              <Input
-                type="number"
-                id="input-value"
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                placeholder="Enter value"
-                className="mt-1 block w-full"
-              />
-            </div>
-
-            <div className="flex flex-shrink-0 items-center py-2">
-              <FaArrowRight className="text-muted-foreground h-5 w-5" />
-            </div>
-
-            <div className="flex-1">
-              <Label htmlFor="result-value">Result</Label>
-              <div className="border-border bg-card mt-1 flex items-center justify-between rounded-md border px-3 py-2 shadow-sm">
-                <span id="result-value" className="flex-grow sm:text-sm" aria-live="polite">
-                  {error && !resultValue ? "---" : formattedResult() || "---"}
+                <Ruler className="text-primary size-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium tabular-nums">
+                  {resultText} {result === null ? "" : toUnit}
                 </span>
-                <button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={isCopied ? "Result copied" : "Copy result"}
+                  title={isCopied ? "Copied" : "Copy result"}
+                  disabled={result === null || Boolean(error)}
                   onClick={handleCopyResult}
-                  title={isCopied ? "Copied!" : "Copy result"}
-                  disabled={resultValue === null || !!error}
-                  className="text-muted-foreground hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground ml-2 flex-shrink-0 cursor-pointer rounded p-1 transition focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                  aria-label={isCopied ? "Result copied to clipboard" : "Copy result to clipboard"}
-                  aria-disabled={resultValue === null || !!error}
                 >
-                  {isCopied ? <FaCheck className="text-success h-4 w-4" /> : <FaCopy className="h-4 w-4" />}
-                </button>
+                  {isCopied ? <Check /> : <Copy />}
+                </Button>
               </div>
-            </div>
-          </div>
+            </Field>
+          </FieldGroup>
         </div>
 
-        {error && (
-          <div className="bg-destructive/10 mt-4 rounded-md p-3">
-            <p className="text-destructive text-xs font-medium">{error}</p>
-          </div>
-        )}
-
-        <div className="text-muted-foreground mt-6 text-xs">
-          <p>Constants used:</p>
-          <ul className="list-disc pl-5">
-            <li>1 AU = 149,597,870,700 m (IAU 2012)</li>
-            <li>1 ly = 9.4607304725808e15 m</li>
-            <li>1 pc = 3.0856775814913673e16 m</li>
-            <li>1 LD (mean Earth–Moon distance) = 384,400,000 m</li>
-          </ul>
-        </div>
-      </div>
-
-      {/* Open Source Card */}
-      <OpenSourceCard />
-    </div>
+        <ToolError message={error} />
+      </ToolWide>
+    </ToolPage>
   );
 }

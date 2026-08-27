@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { getToolPageMetadata } from "../../components/tool-metadata";
 
-export const metadata: Metadata = {
-  title: "AeroVia - Rocket Equation Calculator",
-  description: "Calculate rocket performance parameters using the Tsiolkovsky rocket equation",
-};
+export const metadata = getToolPageMetadata("rocket-equation");
 
-export default function RocketEquationLayout({ children }: { children: React.ReactNode }) {
+export default function ToolLayout({ children }: { children: ReactNode }) {
   return children;
 }

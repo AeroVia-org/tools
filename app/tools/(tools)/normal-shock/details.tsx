@@ -1,6 +1,6 @@
 "use client";
 
-import { NormalShockResult } from "./logic";
+import { NormalShockResult } from "@packages/backend/tools/logic/normal-shock";
 import { FaArrowRight, FaBolt } from "react-icons/fa";
 
 interface ShockDetailsProps {
@@ -174,7 +174,7 @@ export default function ShockDetails({ results, hoverPosition, className = "" }:
 
       default:
         return (
-          <div className="flex h-full flex-col items-center justify-center py-4 text-center">
+          <div className="flex min-h-[148px] flex-col items-center justify-center text-center">
             <FaBolt className="text-muted-foreground mb-2 h-6 w-6" />
             <p className="text-foreground mb-1 text-sm font-medium">Normal Shock Details</p>
             <p className="text-muted-foreground text-xs">Hover over the visualization to explore shock properties</p>

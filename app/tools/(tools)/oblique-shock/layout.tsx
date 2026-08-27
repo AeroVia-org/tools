@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { getToolPageMetadata } from "../../components/tool-metadata";
 
-export const metadata: Metadata = {
-  title: "AeroVia - Oblique Shock Calculator",
-  description: "Calculate properties across oblique shock waves based on upstream conditions.",
-};
+export const metadata = getToolPageMetadata("oblique-shock");
 
-export default function ObliqueShockLayout({ children }: { children: React.ReactNode }) {
+export default function ToolLayout({ children }: { children: ReactNode }) {
   return children;
 }

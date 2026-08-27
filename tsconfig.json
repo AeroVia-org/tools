@@ -20,7 +20,8 @@
     ],
     "paths": {
       "@/*": ["./*"],
-      "@packages/ui/*": ["./*"]
+      "@packages/backend/*": ["./packages/backend/*"],
+      "@packages/ui/*": ["./packages/ui/src/*"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],

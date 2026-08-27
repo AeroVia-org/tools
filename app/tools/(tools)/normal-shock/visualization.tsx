@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useEffect, useState, useCallback } from "react";
-import { NormalShockResult } from "./logic";
+import { useRef, useEffect, useState } from "react";
+import { NormalShockResult } from "@packages/backend/tools/logic/normal-shock";
 
 interface ShockVisualizationProps {
   results: NormalShockResult | null;
@@ -16,6 +16,22 @@ const formatNumber = (num: number, decimals: number = 2): string => {
     return num.toExponential(decimals);
   }
   return num.toFixed(decimals);
+};
+
+const getArrowProperties = (canvasWidth: number, mach: number) => {
+  const baseSize = canvasWidth / 30;
+
+  if (mach > 1) {
+    return {
+      arrowSize: baseSize,
+      spacing: 35,
+    };
+  }
+
+  return {
+    arrowSize: baseSize * 0.6,
+    spacing: 35,
+  };
 };
 
 export default function ShockVisualization({
@@ -37,7 +53,7 @@ export default function ShockVisualization({
   useEffect(() => {
     const handleResize = () => {
       if (containerRef.current) {
-        const newWidth = containerRef.current.clientWidth;
+        const newWidth = Math.max(1, containerRef.current.getBoundingClientRect().width);
         // Maintain aspect ratio
         const newHeight = Math.min(300, newWidth / 2);
         setCanvasWidth(newWidth);
@@ -45,35 +61,11 @@ export default function ShockVisualization({
       }
     };
 
-    handleResize(); // Initial size
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    handleResize();
+    const resizeObserver = new ResizeObserver(handleResize);
+    if (containerRef.current) resizeObserver.observe(containerRef.current);
+    return () => resizeObserver.disconnect();
   }, []);
-
-  // Define arrow properties based on Mach numbers
-  const getArrowProperties = useCallback(
-    (mach: number) => {
-      // Base size scaled by canvas width
-      const baseSize = canvasWidth / 30;
-
-      // Different fixed sizes for upstream and downstream
-      // For upstream (M1 > 1)
-      if (mach > 1) {
-        return {
-          arrowSize: baseSize,
-          spacing: 35,
-        };
-      }
-      // For downstream (M2 < 1) - smaller arrows to represent slower flow
-      else {
-        return {
-          arrowSize: baseSize * 0.6,
-          spacing: 35,
-        };
-      }
-    },
-    [canvasWidth], // Depends on canvasWidth for scaling
-  );
 
   // Draw an arrow for flow direction
   const drawArrow = (
@@ -121,7 +113,7 @@ export default function ShockVisualization({
     ctx.scale(dpr, dpr);
 
     // Set the CSS dimensions
-    canvas.style.width = `${canvasWidth}px`;
+    canvas.style.width = "100%";
     canvas.style.height = `${canvasHeight}px`;
 
     // Clear canvas
@@ -159,8 +151,8 @@ export default function ShockVisualization({
     // Draw flow properties if results are available
     if (results) {
       // Draw upstream Mach number and flow direction
-      const upstreamProps = getArrowProperties(results.mach1);
-      const downstreamProps = getArrowProperties(results.mach2);
+      const upstreamProps = getArrowProperties(canvasWidth, results.mach1);
+      const downstreamProps = getArrowProperties(canvasWidth, results.mach2);
 
       // Calculate flow tube dimensions for arrow placement
       const tubeTop = centerY - flowHeight / 2;
@@ -250,7 +242,7 @@ export default function ShockVisualization({
       }
       ctx.globalAlpha = 1.0;
     }
-  }, [results, canvasWidth, canvasHeight, hoverPosition, getArrowProperties]);
+  }, [results, canvasWidth, canvasHeight, hoverPosition]);
 
   // Handle mouse events for interactive highlighting
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -282,13 +274,16 @@ export default function ShockVisualization({
   };
 
   return (
-    <div ref={containerRef} className="relative w-full">
+    <div ref={containerRef} className="relative w-full max-w-full min-w-0 overflow-hidden">
       <canvas
         ref={canvasRef}
-        className="border-border w-full rounded-lg border"
+        className="border-border block w-full max-w-full rounded-lg border"
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
       />
+      <p className="text-muted-foreground mt-2 text-center text-xs">
+        Hover upstream, downstream, or the shock wave to highlight the corresponding values.
+      </p>
     </div>
   );
 }

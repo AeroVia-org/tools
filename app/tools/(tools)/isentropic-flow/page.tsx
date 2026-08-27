@@ -1,553 +1,427 @@
 "use client";
 
-// TODO: Add comprehensive math equation explanations in the Theory section
-// All mathematical formulas and conversion factors used in this tool must be clearly
-// explained with proper derivations so users understand the underlying calculations.
-
+import { Activity, Gauge, Ruler, Scale, TableProperties, Thermometer, Waves } from "lucide-react";
 import { useState } from "react";
-import { FaWind, FaTable } from "react-icons/fa";
+
 import {
   calculateIsentropicFlow,
-  findMachFromPressureRatio,
   findMachFromAreaRatio,
+  findMachFromPressureRatio,
   findMachFromTemperatureRatio,
   generateIsentropicTable,
-  IsentropicFlowResult,
-} from "./logic";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@packages/ui/components/ui/select";
-import { Input } from "@packages/ui/components/ui/input";
-import { Label } from "@packages/ui/components/ui/label";
+  type IsentropicFlowResult,
+} from "@packages/backend/tools/logic/isentropic-flow";
+import { Button } from "@packages/ui/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@packages/ui/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@packages/ui/components/ui/select";
+import { Separator } from "@packages/ui/components/ui/separator";
+import { ToggleGroup, ToggleGroupItem } from "@packages/ui/components/ui/toggle-group";
 
-import OpenSourceCard from "../../components/OpenSourceCard";
-import ToolTitle from "../../components/ToolTitle";
-import Theory from "../../components/Theory";
+import {
+  ToolConsole,
+  ToolEmpty,
+  ToolError,
+  ToolMetric,
+  ToolMetrics,
+  ToolNumberField,
+  ToolOutput,
+  ToolPage,
+  ToolVisual,
+  ToolWide,
+} from "../../components/tool-page";
+import { IsentropicFlowVisualization } from "./visualization";
 
-// Define the input mode type and gas properties
 type CalculationMode = "mach" | "pressure" | "temperature" | "area";
 type FlowRegime = "subsonic" | "supersonic";
 type GasType = "air" | "helium" | "argon" | "co2" | "custom";
 
-// Gas properties definitions
 const GAS_PROPERTIES = {
   air: { name: "Air", gamma: 1.4 },
   helium: { name: "Helium", gamma: 1.667 },
   argon: { name: "Argon", gamma: 1.667 },
-  co2: { name: "Carbon Dioxide", gamma: 1.289 },
-  custom: { name: "Custom Gas", gamma: 1.4 },
+  co2: { name: "Carbon dioxide", gamma: 1.289 },
+  custom: { name: "Custom gas", gamma: 1.4 },
 };
 
+const gasOptions = Object.entries(GAS_PROPERTIES).map(([value, gas]) => ({
+  label: value === "custom" ? gas.name : `${gas.name} (gamma = ${gas.gamma})`,
+  value: value as GasType,
+}));
+
+const flowRegimeOptions = [
+  { label: "Subsonic", value: "subsonic" },
+  { label: "Supersonic", value: "supersonic" },
+];
+
+function formatNumber(value: number | null, decimals = 4) {
+  if (value === null || Number.isNaN(value)) return "N/A";
+  if (value === 0) return "0";
+  if (Math.abs(value) < 0.001 || Math.abs(value) > 10_000) return value.toExponential(decimals);
+  return value.toFixed(decimals);
+}
+
+function calculateFlowState(values: {
+  calculationMode: CalculationMode;
+  mach: string;
+  pressureRatio: string;
+  temperatureRatio: string;
+  areaRatio: string;
+  flowRegime: FlowRegime;
+  gasType: GasType;
+  customGamma: string;
+}): { results: IsentropicFlowResult | null; error: string | null } {
+  try {
+    const gamma =
+      values.gasType === "custom" ? Number.parseFloat(values.customGamma) : GAS_PROPERTIES[values.gasType].gamma;
+    if (Number.isNaN(gamma) || gamma <= 1) throw new Error("Specific heat ratio must be greater than 1.");
+
+    let calculatedMach: number;
+    switch (values.calculationMode) {
+      case "mach": {
+        calculatedMach = Number.parseFloat(values.mach);
+        if (Number.isNaN(calculatedMach)) throw new Error("Please enter a valid Mach number.");
+        if (calculatedMach < 0) throw new Error("Mach number must be positive.");
+        break;
+      }
+      case "pressure": {
+        const ratio = Number.parseFloat(values.pressureRatio);
+        if (Number.isNaN(ratio)) throw new Error("Please enter a valid pressure ratio.");
+        if (ratio <= 0 || ratio > 1) throw new Error("Pressure ratio must be between 0 and 1.");
+        calculatedMach = findMachFromPressureRatio(ratio, gamma);
+        break;
+      }
+      case "temperature": {
+        const ratio = Number.parseFloat(values.temperatureRatio);
+        if (Number.isNaN(ratio)) throw new Error("Please enter a valid temperature ratio.");
+        if (ratio <= 0 || ratio > 1) throw new Error("Temperature ratio must be between 0 and 1.");
+        calculatedMach = findMachFromTemperatureRatio(ratio, gamma);
+        break;
+      }
+      case "area": {
+        const ratio = Number.parseFloat(values.areaRatio);
+        if (Number.isNaN(ratio)) throw new Error("Please enter a valid area ratio.");
+        if (ratio < 1) throw new Error("Area ratio must be greater than or equal to 1.");
+        calculatedMach = findMachFromAreaRatio(ratio, gamma, values.flowRegime === "supersonic");
+        break;
+      }
+    }
+
+    return { results: calculateIsentropicFlow(calculatedMach, gamma), error: null };
+  } catch (error) {
+    return {
+      results: null,
+      error: error instanceof Error ? error.message : "Invalid input. Please check your values.",
+    };
+  }
+}
+
+function buildFlowTable(visible: boolean, gamma: number, steps: number) {
+  if (!visible || !Number.isFinite(gamma) || gamma <= 1) return [];
+  try {
+    return generateIsentropicTable(0.1, 5, steps, gamma);
+  } catch {
+    return [];
+  }
+}
+
 export default function IsentropicFlowPage() {
-  // Input state
   const [calculationMode, setCalculationMode] = useState<CalculationMode>("mach");
-  const [mach, setMach] = useState<string>("2.0");
-  const [pressureRatio, setPressureRatio] = useState<string>("0.1278");
-  const [temperatureRatio, setTemperatureRatio] = useState<string>("0.5556");
-  const [areaRatio, setAreaRatio] = useState<string>("1.687");
+  const [mach, setMach] = useState("2.0");
+  const [pressureRatio, setPressureRatio] = useState("0.1278");
+  const [temperatureRatio, setTemperatureRatio] = useState("0.5556");
+  const [areaRatio, setAreaRatio] = useState("1.687");
   const [flowRegime, setFlowRegime] = useState<FlowRegime>("supersonic");
   const [gasType, setGasType] = useState<GasType>("air");
-  const [customGamma, setCustomGamma] = useState<string>("1.4");
+  const [customGamma, setCustomGamma] = useState("1.4");
+  const [showTable, setShowTable] = useState(false);
 
-  // UI state
-  const [showTable, setShowTable] = useState<boolean>(false);
-
-  // Format number with proper rounding
-  const formatNumber = (num: number, decimals: number = 4): string => {
-    if (num === 0) return "0";
-
-    if (isNaN(num)) return "N/A";
-
-    // Use scientific notation for very small or large values
-    if (Math.abs(num) < 0.001 || Math.abs(num) > 10000) {
-      return num.toExponential(decimals);
-    }
-
-    return num.toFixed(decimals);
-  };
-
-  // Derived calculation from inputs (no effect-driven state)
-  const { results, error }: { results: IsentropicFlowResult | null; error: string | null } = ((): {
-    results: IsentropicFlowResult | null;
-    error: string | null;
-  } => {
-    try {
-      const gamma = gasType === "custom" ? parseFloat(customGamma) : GAS_PROPERTIES[gasType].gamma;
-
-      if (isNaN(gamma) || gamma <= 1) {
-        return {
-          results: null,
-          error: "Specific heat ratio must be greater than 1",
-        };
-      }
-
-      let calculatedMach: number;
-
-      // Calculate based on selected mode
-      switch (calculationMode) {
-        case "mach":
-          calculatedMach = parseFloat(mach);
-          if (isNaN(calculatedMach)) {
-            return { results: null, error: "Please enter a valid Mach number" };
-          }
-          if (calculatedMach < 0) {
-            return { results: null, error: "Mach number must be positive" };
-          }
-          break;
-
-        case "pressure":
-          const pressureValue = parseFloat(pressureRatio);
-          if (isNaN(pressureValue)) {
-            return {
-              results: null,
-              error: "Please enter a valid pressure ratio",
-            };
-          }
-          if (pressureValue <= 0 || pressureValue > 1) {
-            return {
-              results: null,
-              error: "Pressure ratio must be between 0 and 1",
-            };
-          }
-          calculatedMach = findMachFromPressureRatio(pressureValue, gamma);
-          break;
-
-        case "temperature":
-          const temperatureValue = parseFloat(temperatureRatio);
-          if (isNaN(temperatureValue)) {
-            return {
-              results: null,
-              error: "Please enter a valid temperature ratio",
-            };
-          }
-          if (temperatureValue <= 0 || temperatureValue > 1) {
-            return {
-              results: null,
-              error: "Temperature ratio must be between 0 and 1",
-            };
-          }
-          calculatedMach = findMachFromTemperatureRatio(temperatureValue, gamma);
-          break;
-
-        case "area":
-          const areaValue = parseFloat(areaRatio);
-          if (isNaN(areaValue)) {
-            return { results: null, error: "Please enter a valid area ratio" };
-          }
-          if (areaValue < 1) {
-            return {
-              results: null,
-              error: "Area ratio must be greater than or equal to 1",
-            };
-          }
-          const isSupersonic = flowRegime === "supersonic";
-          calculatedMach = findMachFromAreaRatio(areaValue, gamma, isSupersonic);
-          break;
-
-        default:
-          return { results: null, error: "Invalid calculation mode" };
-      }
-
-      // Calculate all isentropic flow properties
-      const calculatedResults = calculateIsentropicFlow(calculatedMach, gamma);
-      return { results: calculatedResults, error: null };
-    } catch (err) {
-      if (err instanceof Error) {
-        return { results: null, error: err.message };
-      }
-      return {
-        results: null,
-        error: "Invalid input. Please check your values.",
-      };
-    }
-  })();
-
-  // Generate table data
-  const handleToggleTable = () => {
-    setShowTable(!showTable);
-  };
-
-  // Update table data when visible and inputs change
-  const tableDataDerived: IsentropicFlowResult[] = (() => {
-    if (!showTable) return [];
-    try {
-      const gamma = gasType === "custom" ? parseFloat(customGamma) : GAS_PROPERTIES[gasType].gamma;
-      if (isNaN(gamma) || gamma <= 1) return [];
-      return generateIsentropicTable(0.1, 5.0, 25, gamma);
-    } catch {
-      return [];
-    }
-  })();
+  const { results, error } = calculateFlowState({
+    calculationMode,
+    mach,
+    pressureRatio,
+    temperatureRatio,
+    areaRatio,
+    flowRegime,
+    gasType,
+    customGamma,
+  });
+  const selectedGamma = gasType === "custom" ? Number.parseFloat(customGamma) : GAS_PROPERTIES[gasType].gamma;
+  const tableData = buildFlowTable(showTable, selectedGamma, 25);
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Title */}
-      <ToolTitle toolKey="isentropic-flow" />
+    <ToolPage toolKey="isentropic-flow">
+      <ToolConsole>
+        <FieldGroup>
+          <Field>
+            <FieldLabel id="isentropic-calculation-mode">Known property</FieldLabel>
+            <ToggleGroup
+              aria-labelledby="isentropic-calculation-mode"
+              className="grid w-full grid-cols-2 sm:grid-cols-4"
+              spacing={0}
+              variant="outline"
+              value={[calculationMode]}
+              onValueChange={(values) => values[0] && setCalculationMode(values[0] as CalculationMode)}
+            >
+              <ToggleGroupItem value="mach">Mach</ToggleGroupItem>
+              <ToggleGroupItem value="pressure">Pressure</ToggleGroupItem>
+              <ToggleGroupItem value="temperature">Temperature</ToggleGroupItem>
+              <ToggleGroupItem value="area">Area</ToggleGroupItem>
+            </ToggleGroup>
+          </Field>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-        {/* Inputs Panel */}
-        <div className="border-border bg-card rounded-lg border p-6 shadow-lg">
-          <p className="text-muted-foreground mb-6">
-            Calculate thermodynamic properties across an isentropic flow. Isentropic flow is a flow process where
-            entropy remains constant, which occurs in ideal compressible flow with no heat transfer or friction.
-          </p>
+          <Field>
+            <FieldLabel htmlFor="isentropic-gas">Gas model</FieldLabel>
+            <Select items={gasOptions} value={gasType} onValueChange={(value) => setGasType(value as GasType)}>
+              <SelectTrigger id="isentropic-gas" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {gasOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
 
-          {/* Calculation Mode Selection */}
-          <div className="mb-6">
-            <Label className="mb-1">Calculation Mode</Label>
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-              {(["mach", "pressure", "temperature", "area"] as CalculationMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  onClick={() => setCalculationMode(mode)}
-                  className={`rounded-md px-3 py-2 text-center text-sm font-medium transition-colors ${
-                    calculationMode === mode
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground hover:bg-accent"
-                  }`}
+          {gasType === "custom" && (
+            <ToolNumberField
+              id="isentropic-gamma"
+              label="Specific heat ratio"
+              value={customGamma}
+              min="1.001"
+              step="0.001"
+              onChange={(event) => setCustomGamma(event.target.value)}
+            />
+          )}
+
+          {calculationMode === "mach" && (
+            <ToolNumberField
+              id="isentropic-mach"
+              label="Mach number"
+              value={mach}
+              min="0"
+              step="0.01"
+              onChange={(event) => setMach(event.target.value)}
+            />
+          )}
+          {calculationMode === "pressure" && (
+            <ToolNumberField
+              id="isentropic-pressure-ratio"
+              label="Pressure ratio"
+              unit="p/p0"
+              value={pressureRatio}
+              min="0.0001"
+              max="1"
+              step="0.0001"
+              onChange={(event) => setPressureRatio(event.target.value)}
+            />
+          )}
+          {calculationMode === "temperature" && (
+            <ToolNumberField
+              id="isentropic-temperature-ratio"
+              label="Temperature ratio"
+              unit="T/T0"
+              value={temperatureRatio}
+              min="0.0001"
+              max="1"
+              step="0.0001"
+              onChange={(event) => setTemperatureRatio(event.target.value)}
+            />
+          )}
+          {calculationMode === "area" && (
+            <>
+              <ToolNumberField
+                id="isentropic-area-ratio"
+                label="Area ratio"
+                unit="A/A*"
+                value={areaRatio}
+                min="1"
+                step="0.01"
+                onChange={(event) => setAreaRatio(event.target.value)}
+              />
+              <Field>
+                <FieldLabel htmlFor="isentropic-regime">Flow regime</FieldLabel>
+                <Select
+                  items={flowRegimeOptions}
+                  value={flowRegime}
+                  onValueChange={(value) => setFlowRegime(value as FlowRegime)}
                 >
-                  {mode === "mach"
-                    ? "Mach Number"
-                    : mode === "pressure"
-                      ? "Pressure Ratio"
-                      : mode === "temperature"
-                        ? "Temperature Ratio"
-                        : "Area Ratio"}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Gas Properties */}
-          <div className="mb-6">
-            <div className="grid grid-cols-2 gap-4">
-              {/* Left: Gas selection */}
-              <div>
-                <Label className="mb-1">Gas</Label>
-                <Select value={gasType} onValueChange={(value) => setGasType(value as GasType)}>
-                  <SelectTrigger className="mt-1 w-full">
+                  <SelectTrigger id="isentropic-regime" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="air">Air (γ = 1.4)</SelectItem>
-                    <SelectItem value="helium">Helium (γ = 1.667)</SelectItem>
-                    <SelectItem value="argon">Argon (γ = 1.667)</SelectItem>
-                    <SelectItem value="co2">Carbon Dioxide (γ = 1.289)</SelectItem>
-                    <SelectItem value="custom">Custom Gas</SelectItem>
+                    <SelectGroup>
+                      {flowRegimeOptions.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
-              </div>
+                <FieldDescription>Area ratio has one subsonic and one supersonic solution.</FieldDescription>
+              </Field>
+            </>
+          )}
+        </FieldGroup>
 
-              {/* Right: Custom gamma (kept on same row, hidden unless custom) */}
-              <div className={gasType === "custom" ? "" : "invisible"}>
-                <Label htmlFor="custom-gamma" className="mb-1">
-                  Specific Heat Ratio (γ)
-                </Label>
-                <Input
-                  type="number"
-                  id="custom-gamma"
-                  value={customGamma}
-                  onChange={(e) => setCustomGamma(e.target.value)}
-                  min="1.001"
-                  step="0.001"
-                  className="mt-1"
-                />
-              </div>
-            </div>
-          </div>
+        <ToolError message={error} />
 
-          {/* Input Fields */}
-          <div className="mb-6 space-y-4">
-            {/* Mach Number Input */}
-            <div>
-              <label
-                htmlFor="mach-number"
-                className={`block text-sm font-medium ${
-                  calculationMode === "mach" ? "text-primary" : "text-foreground"
-                }`}
-              >
-                Mach Number (M)
-              </label>
-              <Input
-                type="number"
-                id="mach-number"
-                value={mach}
-                onChange={(e) => setMach(e.target.value)}
-                disabled={calculationMode !== "mach"}
-                className={`mt-1 ${calculationMode === "mach" ? "border-primary bg-primary/10" : ""}`}
-                placeholder="e.g., 2.0"
-              />
-            </div>
+        <Button className="mt-5" type="button" variant="outline" onClick={() => setShowTable((visible) => !visible)}>
+          <TableProperties />
+          {showTable ? "Hide Mach table" : "Show Mach table"}
+        </Button>
+      </ToolConsole>
 
-            {/* Pressure Ratio Input */}
-            <div>
-              <label
-                htmlFor="pressure-ratio"
-                className={`block text-sm font-medium ${
-                  calculationMode === "pressure" ? "text-primary" : "text-foreground"
-                }`}
-              >
-                Pressure Ratio (p/p₀)
-              </label>
-              <Input
-                type="number"
-                id="pressure-ratio"
-                value={pressureRatio}
-                onChange={(e) => setPressureRatio(e.target.value)}
-                disabled={calculationMode !== "pressure"}
-                min="0.0001"
-                max="1"
-                step="0.0001"
-                className={`mt-1 ${calculationMode === "pressure" ? "border-primary bg-primary/10" : ""}`}
-                placeholder="e.g., 0.1278"
-              />
-            </div>
-
-            {/* Temperature Ratio Input */}
-            <div>
-              <label
-                htmlFor="temperature-ratio"
-                className={`block text-sm font-medium ${
-                  calculationMode === "temperature" ? "text-primary" : "text-foreground"
-                }`}
-              >
-                Temperature Ratio (T/T₀)
-              </label>
-              <Input
-                type="number"
-                id="temperature-ratio"
-                value={temperatureRatio}
-                onChange={(e) => setTemperatureRatio(e.target.value)}
-                disabled={calculationMode !== "temperature"}
-                min="0.0001"
-                max="1"
-                step="0.0001"
-                className={`mt-1 ${calculationMode === "temperature" ? "border-primary bg-primary/10" : ""}`}
-                placeholder="e.g., 0.5556"
-              />
-            </div>
-
-            {/* Area Ratio Input */}
-            <div>
-              <label
-                htmlFor="area-ratio"
-                className={`block text-sm font-medium ${
-                  calculationMode === "area" ? "text-primary" : "text-foreground"
-                }`}
-              >
-                Area Ratio (A/A*)
-              </label>
-              <div className="grid grid-cols-5 gap-2">
-                <div className="col-span-3">
-                  <Input
-                    type="number"
-                    id="area-ratio"
-                    value={areaRatio}
-                    onChange={(e) => setAreaRatio(e.target.value)}
-                    disabled={calculationMode !== "area"}
-                    min="1"
-                    step="0.01"
-                    className={`mt-1 ${calculationMode === "area" ? "border-primary bg-primary/10" : ""}`}
-                    placeholder="e.g., 1.687"
-                  />
-                </div>
-
-                {/* Flow Regime Selection (for area ratio only) */}
-                <div className="col-span-2">
-                  <Select
-                    value={flowRegime}
-                    onValueChange={(value) => setFlowRegime(value as FlowRegime)}
-                    disabled={calculationMode !== "area"}
-                  >
-                    <SelectTrigger className="mt-1 w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="subsonic">Subsonic</SelectItem>
-                      <SelectItem value="supersonic">Supersonic</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              {calculationMode === "area" && (
-                <p className="text-muted-foreground mt-1 text-xs">
-                  Note: Area ratio has two solutions. Select the flow regime you need.
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Show Table Button */}
-          <div className="mb-6 flex justify-start">
-            <button
-              onClick={handleToggleTable}
-              className="border-border bg-card text-card-foreground hover:bg-accent focus:ring-primary inline-flex items-center justify-center rounded-md border px-4 py-2 text-sm font-medium shadow-sm focus:ring-2 focus:ring-offset-2 focus:outline-none"
+      <ToolOutput aria-label="isentropic-flow result">
+        {results ? (
+          <div className="grid min-w-0 gap-6">
+            <ToolVisual
+              title="Flow map"
+              label={`M ${formatNumber(results.mach, 3)}`}
+              description="Nozzle area trades static pressure for velocity along the selected isentropic solution."
             >
-              <FaTable className="mr-2 h-4 w-4" />
-              {showTable ? "Hide Mach Table" : "Show Mach Table"}
-            </button>
+              <IsentropicFlowVisualization
+                result={results}
+                table={generateIsentropicTable(0.1, 5, 50, results.gamma)}
+              />
+            </ToolVisual>
+
+            <Separator />
+
+            <ToolMetrics>
+              <ToolMetric
+                icon={Gauge}
+                label="Mach number"
+                value={formatNumber(results.mach, 3)}
+                detail={results.mach < 1 ? "Subsonic" : results.mach === 1 ? "Sonic" : "Supersonic"}
+              />
+              <ToolMetric
+                icon={Ruler}
+                label="Area ratio"
+                value={results.mach === 0 ? "infinity" : formatNumber(results.areaRatio, 3)}
+                detail="A/A*, relative to the sonic throat"
+              />
+              <ToolMetric
+                icon={Activity}
+                label="Pressure ratio"
+                value={formatNumber(results.pressureRatio, 4)}
+                detail="p/p0 static to stagnation"
+              />
+              <ToolMetric
+                icon={Thermometer}
+                label="Temperature ratio"
+                value={formatNumber(results.temperatureRatio, 4)}
+                detail="T/T0 static to stagnation"
+              />
+              <ToolMetric
+                icon={Scale}
+                label="Density ratio"
+                value={formatNumber(results.densityRatio, 4)}
+                detail="rho/rho0 static to stagnation"
+              />
+              <ToolMetric
+                icon={Waves}
+                label="Pitot pressure ratio"
+                value={formatNumber(results.pitotPressureRatio, 4)}
+                detail="p02/p0 across a supersonic pitot shock"
+              />
+            </ToolMetrics>
+
+            <div className="grid gap-4 text-sm sm:grid-cols-3">
+              <InlineResult
+                label="Specific heat ratio"
+                value={`gamma = ${formatNumber(results.gamma, 3)}`}
+                detail={GAS_PROPERTIES[gasType].name}
+              />
+              <InlineResult
+                label="Mach angle"
+                value={results.machAngle === null ? "Subsonic" : `${formatNumber(results.machAngle, 2)} deg`}
+                detail="mu = sin^-1(1/M)"
+              />
+              <InlineResult
+                label="Prandtl-Meyer angle"
+                value={`${formatNumber(results.prandtlMeyerAngle, 2)} deg`}
+                detail="Isentropic turning limit"
+              />
+            </div>
           </div>
+        ) : (
+          <ToolEmpty>Correct the inputs to restore the isentropic flow map.</ToolEmpty>
+        )}
+      </ToolOutput>
 
-          {error && (
-            <div className="bg-destructive/10 rounded-md p-4">
-              <p className="text-destructive text-sm font-medium">
-                <span className="font-bold">Error:</span> {error}
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Results Panel */}
-        <div className="border-border bg-card rounded-lg border p-6 shadow-lg">
-          {results ? (
-            <div>
-              <h2 className="text-foreground mb-4 text-xl font-semibold">Isentropic Flow Results:</h2>
-
-              <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-                {/* Mach Number */}
-                <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-900/40 dark:bg-blue-900/20">
-                  <h3 className="mb-2 text-lg font-medium text-blue-800 dark:text-blue-300">Mach Number</h3>
-                  <p className="text-foreground text-3xl font-bold">{formatNumber(results.mach, 3)}</p>
-                  <p className="text-muted-foreground mt-1 text-sm">
-                    {results.mach < 1 ? "Subsonic" : "Supersonic"} flow
-                  </p>
-                </div>
-
-                {/* Area Ratio */}
-                <div className="rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-900/40 dark:bg-green-900/20">
-                  <h3 className="mb-2 text-lg font-medium text-green-800 dark:text-green-300">Area Ratio</h3>
-                  <p className="text-foreground text-3xl font-bold">
-                    {results.mach === 0 ? "∞" : results.mach === 1 ? "1.000" : formatNumber(results.areaRatio, 3)}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-sm">A/A* (ratio to sonic throat)</p>
-                </div>
-
-                {/* Pressure Ratio */}
-                <div className="rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-900/40 dark:bg-red-900/20">
-                  <h3 className="mb-2 text-lg font-medium text-red-800 dark:text-red-300">Pressure Ratio</h3>
-                  <p className="text-foreground text-3xl font-bold">{formatNumber(results.pressureRatio, 4)}</p>
-                  <p className="text-muted-foreground mt-1 text-sm">p/p₀ (static to stagnation)</p>
-                </div>
-
-                {/* Temperature Ratio */}
-                <div className="rounded-lg border border-purple-200 bg-purple-50 p-4 dark:border-purple-900/40 dark:bg-purple-900/20">
-                  <h3 className="mb-2 text-lg font-medium text-purple-800 dark:text-purple-300">Temperature Ratio</h3>
-                  <p className="text-foreground text-3xl font-bold">{formatNumber(results.temperatureRatio, 4)}</p>
-                  <p className="text-muted-foreground mt-1 text-sm">T/T₀ (static to stagnation)</p>
-                </div>
-
-                {/* Density Ratio */}
-                <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-900/40 dark:bg-indigo-900/20">
-                  <h3 className="mb-2 text-lg font-medium text-indigo-800 dark:text-indigo-300">Density Ratio</h3>
-                  <p className="text-foreground text-3xl font-bold">{formatNumber(results.densityRatio, 4)}</p>
-                  <p className="text-muted-foreground mt-1 text-sm">ρ/ρ₀ (static to stagnation)</p>
-                </div>
-
-                {/* Pitot Pressure Ratio */}
-                <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 dark:border-orange-900/40 dark:bg-orange-900/20">
-                  <h3 className="mb-2 text-lg font-medium text-orange-800 dark:text-orange-300">
-                    Pitot Pressure Ratio
-                  </h3>
-                  <p className="text-foreground text-3xl font-bold">{formatNumber(results.pitotPressureRatio, 4)}</p>
-                  <p className="text-muted-foreground mt-1 text-sm">p₀₂/p₀ (for supersonic with shock)</p>
-                </div>
-              </div>
-
-              {/* Additional Results */}
-              <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-                {results.mach >= 1 && (
-                  <div className="border-border bg-muted rounded-lg border p-4">
-                    <h3 className="text-foreground mb-2 text-lg font-medium">Mach Angle</h3>
-                    <p className="text-foreground text-xl font-semibold">{formatNumber(results.machAngle, 2)}°</p>
-                    <p className="text-muted-foreground mt-1 text-xs">μ = sin⁻¹(1/M) - Angle of Mach wave</p>
-                  </div>
-                )}
-
-                {results.mach >= 1 && (
-                  <div className="border-border bg-muted rounded-lg border p-4">
-                    <h3 className="text-foreground mb-2 text-lg font-medium">Prandtl-Meyer Angle</h3>
-                    <p className="text-foreground text-xl font-semibold">
-                      {formatNumber(results.prandtlMeyerAngle, 2)}°
-                    </p>
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      ν - Maximum turning angle for isentropic expansion
-                    </p>
-                  </div>
-                )}
-
-                <div className="border-border bg-muted rounded-lg border p-4">
-                  <h3 className="text-foreground mb-2 text-lg font-medium">Specific Heat Ratio (γ)</h3>
-                  <p className="text-foreground text-xl font-semibold">{formatNumber(results.gamma, 3)}</p>
-                  <p className="text-muted-foreground mt-1 text-xs">Gas: {GAS_PROPERTIES[gasType as GasType].name}</p>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="flex h-full flex-col items-center justify-center py-20 text-center">
-              <FaWind className="text-muted-foreground mb-4 h-12 w-12" />
-              <h3 className="text-foreground text-lg font-medium">Isentropic Flow Results</h3>
-              <p className="text-muted-foreground mt-1 text-sm">
-                Enter values and select calculation mode to compute isentropic flow properties.
-              </p>
-            </div>
-          )}
-
-          {/* Mach Number Table */}
-          {showTable && tableDataDerived.length > 0 && (
-            <div className="mt-8">
-              <h3 className="text-foreground mb-4 text-lg font-medium">Isentropic Flow Properties Table</h3>
-              <div className="border-border overflow-x-auto rounded-lg border">
-                <table className="divide-border min-w-full divide-y">
-                  <thead className="bg-muted">
-                    <tr>
-                      <th className="text-muted-foreground px-6 py-3 text-left text-xs font-medium tracking-wider uppercase">
-                        M
+      {showTable && tableData.length > 0 && (
+        <ToolWide aria-label="Isentropic flow properties table">
+          <ToolVisual
+            title="Isentropic flow properties"
+            label={`${GAS_PROPERTIES[gasType].name}, gamma ${formatNumber(
+              gasType === "custom" ? Number.parseFloat(customGamma) : GAS_PROPERTIES[gasType].gamma,
+              3,
+            )}`}
+            description="Reference values from Mach 0.1 through Mach 5 for the selected gas model."
+          >
+            <div className="border-border max-w-full overflow-x-auto rounded-lg border">
+              <table className="divide-border min-w-full divide-y">
+                <thead className="bg-muted">
+                  <tr>
+                    {["M", "p/p0", "T/T0", "rho/rho0", "A/A*"].map((heading) => (
+                      <th
+                        key={heading}
+                        className="text-muted-foreground px-6 py-3 text-left text-xs font-medium tracking-wider uppercase"
+                      >
+                        {heading}
                       </th>
-                      <th className="text-muted-foreground px-6 py-3 text-left text-xs font-medium tracking-wider uppercase">
-                        p/p₀
-                      </th>
-                      <th className="text-muted-foreground px-6 py-3 text-left text-xs font-medium tracking-wider uppercase">
-                        T/T₀
-                      </th>
-                      <th className="text-muted-foreground px-6 py-3 text-left text-xs font-medium tracking-wider uppercase">
-                        ρ/ρ₀
-                      </th>
-                      <th className="text-muted-foreground px-6 py-3 text-left text-xs font-medium tracking-wider uppercase">
-                        A/A*
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-border bg-card divide-y">
-                    {tableDataDerived.map((row, index) => (
-                      <tr key={index} className={index % 2 === 0 ? "bg-card" : "bg-muted"}>
-                        <td className="text-foreground px-6 py-4 text-sm whitespace-nowrap">
-                          {formatNumber(row.mach, 2)}
-                        </td>
-                        <td className="text-foreground px-6 py-4 text-sm whitespace-nowrap">
-                          {formatNumber(row.pressureRatio, 4)}
-                        </td>
-                        <td className="text-foreground px-6 py-4 text-sm whitespace-nowrap">
-                          {formatNumber(row.temperatureRatio, 4)}
-                        </td>
-                        <td className="text-foreground px-6 py-4 text-sm whitespace-nowrap">
-                          {formatNumber(row.densityRatio, 4)}
-                        </td>
-                        <td className="text-foreground px-6 py-4 text-sm whitespace-nowrap">
-                          {row.mach === 0 ? "∞" : formatNumber(row.areaRatio, 3)}
-                        </td>
-                      </tr>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </tr>
+                </thead>
+                <tbody className="divide-border bg-card divide-y">
+                  {tableData.map((row) => (
+                    <tr key={row.mach}>
+                      <td className="text-foreground px-6 py-4 text-sm whitespace-nowrap">
+                        {formatNumber(row.mach, 2)}
+                      </td>
+                      <td className="text-foreground px-6 py-4 text-sm whitespace-nowrap">
+                        {formatNumber(row.pressureRatio, 4)}
+                      </td>
+                      <td className="text-foreground px-6 py-4 text-sm whitespace-nowrap">
+                        {formatNumber(row.temperatureRatio, 4)}
+                      </td>
+                      <td className="text-foreground px-6 py-4 text-sm whitespace-nowrap">
+                        {formatNumber(row.densityRatio, 4)}
+                      </td>
+                      <td className="text-foreground px-6 py-4 text-sm whitespace-nowrap">
+                        {formatNumber(row.areaRatio, 3)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
-        </div>
-      </div>
+          </ToolVisual>
+        </ToolWide>
+      )}
+    </ToolPage>
+  );
+}
 
-      {/* Theory Section - Replaced */}
-      <Theory toolKey="isentropic-flow" />
-
-      {/* Open Source Card */}
-      <OpenSourceCard />
+function InlineResult({ label, value, detail }: { label: string; value: string; detail: string }) {
+  return (
+    <div>
+      <p className="text-muted-foreground">{label}</p>
+      <p className="text-foreground mt-1 font-semibold tabular-nums">{value}</p>
+      <p className="text-muted-foreground mt-1 text-xs">{detail}</p>
     </div>
   );
 }

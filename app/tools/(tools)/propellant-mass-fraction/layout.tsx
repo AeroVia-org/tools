@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { getToolPageMetadata } from "../../components/tool-metadata";
 
-export const metadata: Metadata = {
-  title: "AeroVia - Propellant Mass Fraction Calculator",
-  description: "Calculate the propellant mass fraction for rockets and spacecraft.",
-};
+export const metadata = getToolPageMetadata("propellant-mass-fraction");
 
-export default function PropellantMassFractionLayout({ children }: { children: React.ReactNode }) {
+export default function ToolLayout({ children }: { children: ReactNode }) {
   return children;
 }

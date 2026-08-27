@@ -1,199 +1,205 @@
 "use client";
 
-// TODO: Implement Performance Envelopes Calculator
-// This tool focuses on flight envelope analysis and performance boundaries
+import { ArrowUpDown, Crosshair, Gauge, TrendingDown } from "lucide-react";
+import { useState } from "react";
 
-// CORE FUNCTIONALITY TO IMPLEMENT:
-// 1. V-n Diagram Generation:
-//    - Positive load factor limits: n = L/W
-//    - Negative load factor limits
-//    - Velocity limits (VNE, VNO, VFE)
-//    - Maneuver speed (VA)
-//    - Design maneuvering speed (VA)
-//    - Never exceed speed (VNE)
+import { calculateStallSpeedForLoad, calculateVnEnvelope } from "@packages/backend/tools/logic/performance-envelopes";
+import { FieldGroup } from "@packages/ui/components/ui/field";
+import { Separator } from "@packages/ui/components/ui/separator";
 
-// 2. Flight Envelope Analysis:
-//    - Normal flight envelope
-//    - Utility category envelope
-//    - Aerobatic category envelope
-//    - Gust load factors
-//    - Maneuver load factors
-//    - Structural limits
+import {
+  ToolConsole,
+  ToolEmpty,
+  ToolError,
+  ToolMetric,
+  ToolMetrics,
+  ToolNumberField,
+  ToolOutput,
+  ToolPage,
+  ToolQuantityField,
+  ToolVisual,
+} from "../../components/tool-page";
+import { useToolUnitPreference } from "../../components/use-tool-unit-preference";
+import { PerformanceEnvelopeVisualization } from "./visualization";
 
-// 3. Gust Load Analysis:
-//    - Gust load factor: n = 1 ± (ρ·V·Ug·CLα)/(2W/S)
-//    - Design gust velocities (Ude, Uds)
-//    - Gust alleviation factors
-//    - Discrete gust analysis
-//    - Continuous turbulence
+type SpeedUnit = "m/s" | "kt";
 
-// 4. Performance Boundaries:
-//    - Stall boundaries
-//    - Power/engine limits
-//    - Structural limits
-//    - Control authority limits
-//    - Buffet boundaries
+type FormState = {
+  stallSpeed: string;
+  stallSpeedUnit: SpeedUnit;
+  positiveLimitLoadFactor: string;
+  negativeLimitLoadFactor: string;
+  designDiveSpeed: string;
+  designDiveSpeedUnit: SpeedUnit;
+  selectedLoadFactor: string;
+};
 
-// INPUT PARAMETERS TO INCLUDE:
-// - Aircraft weight (W)
-// - Wing area (S)
-// - Wing loading (W/S)
-//    - Maximum load factors (positive/negative)
-//    - Velocity limits (VNE, VNO, VFE, VA)
-//    - Stall speeds (VS, VSO)
-//    - Gust velocities
-//    - Aircraft category (normal, utility, aerobatic)
+const MPS_TO_KT = 1.9438444924406;
+const KT_TO_MPS = 0.51444444444444;
+const speedUnits = [
+  { value: "m/s", label: "m/s" },
+  { value: "kt", label: "kt" },
+];
 
-// CALCULATION METHODS TO IMPLEMENT:
-// 1. Load Factor Calculations:
-//    - n = L/W = CL·½·ρ·V²·S/W
-//    - Stall load factor: nstall = CLmax·½·ρ·V²·S/W
-//    - Maneuver load factor: nmaneuver = CLmax·½·ρ·VA²·S/W
+function formatInputValue(value: number) {
+  return Number.isInteger(value) ? value.toString() : value.toFixed(1);
+}
 
-// 2. Gust Load Calculations:
-//    - Gust load factor: ngust = 1 ± (ρ·V·Ug·CLα)/(2W/S)
-//    - Design gust velocity: Ude = 66 ft/s (sea level)
-//    - Gust alleviation factor: Kg = 0.88·μg/(5.3 + μg)
+function speedToMps(value: number, unit: SpeedUnit) {
+  return unit === "kt" ? value * KT_TO_MPS : value;
+}
 
-// 3. Velocity Limit Calculations:
-//    - Never exceed speed: VNE
-//    - Maximum structural speed: VNO
-//    - Flap extended speed: VFE
-//    - Maneuver speed: VA = VS·√nmax
-
-// 4. Envelope Boundary Calculations:
-//    - Stall boundary: Vstall = √(2W/(ρ·S·CLmax))
-//    - Power boundary: Vpower = f(Pavailable, altitude)
-//    - Structural boundary: Vstructural = VNE
-
-// EDUCATIONAL CONTENT TO INCLUDE:
-// - V-n diagram theory and construction
-// - Load factor definitions and limits
-// - Gust load analysis methods
-// - Flight envelope categories
-// - Structural design considerations
-// - Regulatory requirements (FAR Part 23/25)
-// - Safety margins and factors
-
-// VISUALIZATION FEATURES:
-// - Interactive V-n diagrams
-//    - Flight envelope visualization
-//    - Gust load factor plots
-//    - Maneuver load factor curves
-//    - Performance boundary charts
-//    - Safety margin visualization
-//    - Envelope comparison tools
-
-// EXAMPLE CALCULATIONS TO SUPPORT:
-// - General aviation aircraft (FAR Part 23)
-// - Commercial airliners (FAR Part 25)
-// - Military aircraft (MIL-SPEC)
-// - Aerobatic aircraft
-// - Glider performance envelopes
-
-// INTEGRATION POINTS:
-// - ISA Calculator (atmospheric conditions)
-// - Aircraft Performance Basics (velocity analysis)
-// - Aircraft Weight Calculator (weight effects)
-// - Climb/Descent Performance (altitude effects)
-// - Range/Endurance Analysis (cruise envelope)
-
-// VALIDATION DATA:
-// - Real aircraft V-n diagrams
-// - Industry standard load factors
-// - Flight test data
-// - Manufacturer specifications
-// - Regulatory requirements
-
-// TODO: Create logic.ts with envelope calculation functions
-// TODO: Create Theory.tsx with comprehensive educational content
-// TODO: Implement interactive V-n diagram generator
-// TODO: Add gust load analysis
-// TODO: Include flight envelope visualization
-// TODO: Add performance boundary analysis
-// TODO: Implement export functionality for envelope reports
-
-import { FaProjectDiagram, FaCalculator } from "react-icons/fa";
-import ToolTitle from "../../components/ToolTitle";
-import OpenSourceCard from "../../components/OpenSourceCard";
+function getDefaultForm(unitSystem: "metric" | "imperial"): FormState {
+  const unit = unitSystem === "imperial" ? "kt" : "m/s";
+  return {
+    stallSpeed: formatInputValue(unit === "kt" ? 50 * MPS_TO_KT : 50),
+    stallSpeedUnit: unit,
+    positiveLimitLoadFactor: "3.8",
+    negativeLimitLoadFactor: "-1.52",
+    designDiveSpeed: formatInputValue(unit === "kt" ? 160 * MPS_TO_KT : 160),
+    designDiveSpeedUnit: unit,
+    selectedLoadFactor: "2.5",
+  };
+}
 
 export default function PerformanceEnvelopesPage() {
+  const { unitSystem } = useToolUnitPreference();
+  const defaults = getDefaultForm(unitSystem);
+  const [editedForm, setEditedForm] = useState<FormState | null>(null);
+  const form = editedForm ?? defaults;
+
+  const updateForm = (changes: Partial<FormState>) => {
+    setEditedForm((current) => ({ ...(current ?? defaults), ...changes }));
+  };
+
+  const { envelope, selectedStall, error } = (() => {
+    const parsed = {
+      stallSpeedMps: speedToMps(Number.parseFloat(form.stallSpeed), form.stallSpeedUnit),
+      positiveLimitLoadFactor: Number.parseFloat(form.positiveLimitLoadFactor),
+      negativeLimitLoadFactor: Number.parseFloat(form.negativeLimitLoadFactor),
+      designDiveSpeedMps: speedToMps(Number.parseFloat(form.designDiveSpeed), form.designDiveSpeedUnit),
+      selectedLoadFactor: Number.parseFloat(form.selectedLoadFactor),
+    };
+
+    if (Object.values(parsed).some((value) => !Number.isFinite(value))) {
+      return {
+        envelope: null,
+        selectedStall: null,
+        error: "Enter valid numbers for every envelope input.",
+      };
+    }
+
+    try {
+      return {
+        envelope: calculateVnEnvelope(parsed),
+        selectedStall: calculateStallSpeedForLoad({
+          stallSpeedMps: parsed.stallSpeedMps,
+          loadFactor: parsed.selectedLoadFactor,
+        }),
+        error: null as string | null,
+      };
+    } catch (caughtError) {
+      return {
+        envelope: null,
+        selectedStall: null,
+        error: caughtError instanceof Error ? caughtError.message : "Unable to calculate the performance envelope.",
+      };
+    }
+  })();
+
   return (
-    <div className="bg-background min-h-screen">
-      {/* Title */}
-      <ToolTitle toolKey="performance-envelopes" />
-
-      <div className="container mx-auto max-w-7xl px-4 py-8">
-        <div className="mt-8 py-16 text-center">
-          <FaProjectDiagram className="text-muted-foreground mx-auto mb-6 text-6xl" />
-          <h2 className="text-foreground mb-4 text-2xl font-bold">Performance Envelopes</h2>
-          <p className="text-muted-foreground mx-auto mb-8 max-w-2xl text-lg">
-            Generate V-n diagrams, flight envelopes, gust load factors, maneuver limits, and performance boundary
-            analysis.
-          </p>
-
-          <div className="bg-card border-border mx-auto max-w-4xl rounded-lg border p-8 text-left">
-            <h3 className="text-foreground mb-4 flex items-center gap-2 text-xl font-semibold">
-              <FaCalculator className="text-primary" />
-              Planned Features
-            </h3>
-
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <div>
-                <h4 className="text-foreground mb-3 font-semibold">V-n Diagrams</h4>
-                <ul className="text-muted-foreground space-y-1 text-sm">
-                  <li>• Positive load factor limits</li>
-                  <li>• Negative load factor limits</li>
-                  <li>• Velocity limits (VNE, VNO, VFE)</li>
-                  <li>• Maneuver speed (VA)</li>
-                  <li>• Interactive diagram generation</li>
-                </ul>
-              </div>
-
-              <div>
-                <h4 className="text-foreground mb-3 font-semibold">Flight Envelopes</h4>
-                <ul className="text-muted-foreground space-y-1 text-sm">
-                  <li>• Normal flight envelope</li>
-                  <li>• Utility category envelope</li>
-                  <li>• Aerobatic category envelope</li>
-                  <li>• Structural limits</li>
-                  <li>• Envelope visualization</li>
-                </ul>
-              </div>
-
-              <div>
-                <h4 className="text-foreground mb-3 font-semibold">Gust Load Analysis</h4>
-                <ul className="text-muted-foreground space-y-1 text-sm">
-                  <li>• Gust load factor calculations</li>
-                  <li>• Design gust velocities</li>
-                  <li>• Gust alleviation factors</li>
-                  <li>• Discrete gust analysis</li>
-                  <li>• Continuous turbulence</li>
-                </ul>
-              </div>
-
-              <div>
-                <h4 className="text-foreground mb-3 font-semibold">Performance Boundaries</h4>
-                <ul className="text-muted-foreground space-y-1 text-sm">
-                  <li>• Stall boundaries</li>
-                  <li>• Power/engine limits</li>
-                  <li>• Structural limits</li>
-                  <li>• Control authority limits</li>
-                  <li>• Buffet boundaries</li>
-                </ul>
-              </div>
-            </div>
+    <ToolPage toolKey="performance-envelopes">
+      <ToolConsole>
+        <FieldGroup>
+          <ToolQuantityField
+            id="stall-speed"
+            label="1g stall speed"
+            min={0}
+            step="any"
+            value={form.stallSpeed}
+            unit={form.stallSpeedUnit}
+            units={speedUnits}
+            onChange={(event) => updateForm({ stallSpeed: event.target.value })}
+            onUnitChange={(unit) => updateForm({ stallSpeedUnit: unit as SpeedUnit })}
+          />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <ToolNumberField
+              id="positive-limit"
+              label="Positive limit load"
+              unit="g"
+              step="0.1"
+              value={form.positiveLimitLoadFactor}
+              onChange={(event) => updateForm({ positiveLimitLoadFactor: event.target.value })}
+            />
+            <ToolNumberField
+              id="negative-limit"
+              label="Negative limit load"
+              unit="g"
+              step="0.1"
+              value={form.negativeLimitLoadFactor}
+              onChange={(event) => updateForm({ negativeLimitLoadFactor: event.target.value })}
+            />
           </div>
+          <ToolQuantityField
+            id="dive-speed"
+            label="Design dive speed"
+            min={0}
+            step="any"
+            value={form.designDiveSpeed}
+            unit={form.designDiveSpeedUnit}
+            units={speedUnits}
+            onChange={(event) => updateForm({ designDiveSpeed: event.target.value })}
+            onUnitChange={(unit) => updateForm({ designDiveSpeedUnit: unit as SpeedUnit })}
+          />
+          <ToolNumberField
+            id="selected-load"
+            label="Selected load factor"
+            unit="g"
+            step="0.1"
+            value={form.selectedLoadFactor}
+            onChange={(event) => updateForm({ selectedLoadFactor: event.target.value })}
+          />
+        </FieldGroup>
 
-          <div className="text-muted-foreground mt-8 text-sm">
-            <p>This tool provides comprehensive flight envelope analysis</p>
-            <p>for aircraft design, certification, and safety analysis.</p>
-          </div>
-        </div>
-      </div>
+        <ToolError message={error} />
+      </ToolConsole>
 
-      {/* Open Source Card */}
-      <OpenSourceCard />
-    </div>
+      <ToolOutput>
+        {envelope && selectedStall ? (
+          <>
+            <ToolVisual
+              title="Maneuver V-n envelope"
+              label={`Vₐ ${envelope.maneuverSpeedMps.toFixed(1)} m/s`}
+              description="Stall boundaries rise with speed until the structural load limits define the envelope."
+            >
+              <PerformanceEnvelopeVisualization envelope={envelope} selectedStall={selectedStall} />
+            </ToolVisual>
+
+            <Separator className="my-6" />
+            <ToolMetrics>
+              <ToolMetric icon={Gauge} label="Maneuver speed" value={`${envelope.maneuverSpeedMps.toFixed(1)} m/s`} />
+              <ToolMetric
+                icon={ArrowUpDown}
+                label="Load limits"
+                value={`+${envelope.positiveLimitLoadFactor.toFixed(1)} / ${envelope.negativeLimitLoadFactor.toFixed(1)} g`}
+              />
+              <ToolMetric
+                icon={Crosshair}
+                label="Selected stall"
+                value={`${selectedStall.requiredSpeedMps.toFixed(1)} m/s`}
+                detail={`${selectedStall.loadFactor.toFixed(2)} g`}
+              />
+              <ToolMetric
+                icon={TrendingDown}
+                label="Negative stall"
+                value={`${envelope.negativeStallSpeedMps.toFixed(1)} m/s`}
+              />
+            </ToolMetrics>
+          </>
+        ) : (
+          <ToolEmpty>Enter valid inputs to calculate the V-n envelope.</ToolEmpty>
+        )}
+      </ToolOutput>
+    </ToolPage>
   );
 }

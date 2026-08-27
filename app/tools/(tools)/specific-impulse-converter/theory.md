@@ -1,25 +1,27 @@
-## Definition
+Specific impulse, $I_{sp}$, measures how efficiently a rocket engine uses propellant. It represents the impulse produced per unit of propellant mass consumed.
 
-**Specific Impulse (Isp)** is a measure of how efficiently a rocket engine uses propellant. It represents the impulse (change in momentum) produced per unit of propellant mass consumed.
+## Governing Equations
 
-## Mathematical Relationships
+The primary relationship is
 
-**Primary Formula:** `Isp = F / (ṁ × g₀)`
+$$
+I_{sp} = \frac{F}{\dot{m}g_0}
+$$
 
-**Where:**
+where $F$ is thrust force, $\dot{m}$ is propellant mass flow rate, and $g_0 = 9.80665\ \mathrm{m/s^2}$.
 
-- F = Thrust force (N)
-- ṁ = Mass flow rate (kg/s)
-- g₀ = Standard gravity = 9.80665 m/s²
+Effective exhaust velocity is directly related:
 
-**Effective Exhaust Velocity:** `vₑ = Isp × g₀`
+$$
+v_e = I_{sp}g_0
+$$
 
 ## Unit Conversions
 
-- **Seconds:** Isp in seconds (most common unit)
-- **m/s:** Effective exhaust velocity = Isp × 9.80665
-- **ft/s:** Effective exhaust velocity in feet per second = Isp × 32.174
-- **km/s:** Effective exhaust velocity in kilometers per second = Isp × 0.00980665
+- **Seconds:** $I_{sp}$ in seconds, the most common unit
+- **m/s:** effective exhaust velocity $= I_{sp} \times 9.80665$
+- **ft/s:** effective exhaust velocity $= I_{sp} \times 32.174$
+- **km/s:** effective exhaust velocity $= I_{sp} \times 0.00980665$
 
 ## Physical Interpretation
 

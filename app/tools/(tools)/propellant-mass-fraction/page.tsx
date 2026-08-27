@@ -1,277 +1,156 @@
 "use client";
 
-// TODO: Add comprehensive math equation explanations in the Theory section
-// All mathematical formulas and conversion factors used in this tool must be clearly
-// explained with proper derivations so users understand the underlying calculations.
-
+import { Fuel, PieChart, Scale, Weight } from "lucide-react";
 import { useState } from "react";
-import { FaGasPump, FaBox, FaWeightHanging } from "react-icons/fa";
-import Theory from "../../components/Theory";
-import Visualization from "./visualization";
-import {
-  calculatePropellantMassFraction,
-  PropellantMassFractionResult,
-} from "./logic";
+
+import { calculatePropellantMassFraction } from "@packages/backend/tools/logic/propellant-mass-fraction";
+import { Field, FieldGroup, FieldLabel } from "@packages/ui/components/ui/field";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@packages/ui/components/ui/select";
-import { Input } from "@packages/ui/components/ui/input";
-import { Label } from "@packages/ui/components/ui/label";
-import ToolTitle from "../../components/ToolTitle";
-import OpenSourceCard from "../../components/OpenSourceCard";
+import { Separator } from "@packages/ui/components/ui/separator";
+
+import {
+  ToolConsole,
+  ToolEmpty,
+  ToolError,
+  ToolMetric,
+  ToolMetrics,
+  ToolNumberField,
+  ToolOutput,
+  ToolPage,
+  ToolVisual,
+} from "../../components/tool-page";
+import Visualization from "./visualization";
 
 type MassUnit = "kg" | "lb";
-
-// Conversion factors
 const KG_TO_LB = 2.20462;
 const LB_TO_KG = 1 / KG_TO_LB;
+const massUnitOptions = [
+  { value: "kg", label: "Kilograms (kg)" },
+  { value: "lb", label: "Pounds (lb)" },
+];
+const formatNumber = (value: number, decimals = 3) =>
+  value.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 
-// Helper to format numbers
-const formatNumber = (num: number, decimals = 3) => {
-  if (isNaN(num)) return "N/A";
-  return num.toLocaleString(undefined, {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
-};
+function calculateMassFractionState(initialValue: string, finalValue: string, unit: MassUnit) {
+  try {
+    const initial = Number.parseFloat(initialValue);
+    const final = Number.parseFloat(finalValue);
+    if ([initial, final].some(Number.isNaN)) throw new Error("Enter valid numbers for both masses.");
+    const scale = unit === "lb" ? LB_TO_KG : 1;
+    return { result: calculatePropellantMassFraction(initial * scale, final * scale), error: null };
+  } catch (error) {
+    return {
+      result: null,
+      error: error instanceof Error ? error.message : "Unable to calculate propellant mass fraction.",
+    };
+  }
+}
 
 export default function PropellantMassFractionPage() {
-  // Input state
-  const [initialMassValue, setInitialMassValue] = useState<string>("10000");
-  const [finalMassValue, setFinalMassValue] = useState<string>("2000");
+  const [initialMassValue, setInitialMassValue] = useState("10000");
+  const [finalMassValue, setFinalMassValue] = useState("2000");
   const [massUnit, setMassUnit] = useState<MassUnit>("kg");
-
-  // Derived calculation from inputs (no effect-driven state)
-  const {
-    results,
-    error,
-  }: { results: PropellantMassFractionResult | null; error: string | null } =
-    (() => {
-      const initialMassInput = parseFloat(initialMassValue);
-      const finalMassInput = parseFloat(finalMassValue);
-      if (isNaN(initialMassInput) || isNaN(finalMassInput)) {
-        return {
-          results: null,
-          error: "Please enter valid numbers for both masses.",
-        };
+  const { result, error } = calculateMassFractionState(initialMassValue, finalMassValue, massUnit);
+  const convert = (kg: number) => (massUnit === "lb" ? kg * KG_TO_LB : kg);
+  const visualizationResult = result
+    ? {
+        initialMass: convert(result.initialMass),
+        propellantMass: convert(result.propellantMass),
+        structuralMass: convert(result.structuralMass),
+        propellantMassFraction: result.propellantMassFraction,
+        structuralMassFraction: result.structuralMassFraction,
+        massUnit,
       }
-      // Convert inputs to kg for calculation
-      const initialMassKg =
-        massUnit === "lb" ? initialMassInput * LB_TO_KG : initialMassInput;
-      const finalMassKg =
-        massUnit === "lb" ? finalMassInput * LB_TO_KG : finalMassInput;
-      try {
-        const calculatedResults = calculatePropellantMassFraction(
-          initialMassKg,
-          finalMassKg
-        );
-        return { results: calculatedResults, error: null };
-      } catch (err) {
-        if (err instanceof Error) {
-          return { results: null, error: err.message };
-        }
-        return {
-          results: null,
-          error: "An unknown error occurred during calculation.",
-        };
-      }
-    })();
-
-  const formattedResults = (() => {
-    if (!results) return null;
-
-    const convert = (kg: number) => (massUnit === "lb" ? kg * KG_TO_LB : kg);
-
-    return {
-      propellantMassFraction: formatNumber(results.propellantMassFraction, 3),
-      propellantMassFractionPercent: formatNumber(
-        results.propellantMassFraction * 100,
-        1
-      ),
-      structuralMassFraction: formatNumber(results.structuralMassFraction, 3),
-      structuralMassFractionPercent: formatNumber(
-        results.structuralMassFraction * 100,
-        1
-      ),
-      initialMass: formatNumber(convert(results.initialMass), 1),
-      propellantMass: formatNumber(convert(results.propellantMass), 1),
-      structuralMass: formatNumber(convert(results.structuralMass), 1),
-    };
-  })();
-
-  // Use raw results for visualization props
-  const rawResultsForViz = (() => {
-    if (!results) return null;
-    const convert = (kg: number) => (massUnit === "lb" ? kg * KG_TO_LB : kg);
-    return {
-      initialMass: convert(results.initialMass),
-      propellantMass: convert(results.propellantMass),
-      structuralMass: convert(results.structuralMass),
-      propellantMassFraction: results.propellantMassFraction,
-      structuralMassFraction: results.structuralMassFraction,
-      massUnit: massUnit,
-    };
-  })();
+    : null;
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Title */}
-      <ToolTitle toolKey="propellant-mass-fraction" />
+    <ToolPage toolKey="propellant-mass-fraction">
+      <ToolConsole>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="propellant-mass-unit">Mass unit</FieldLabel>
+            <Select items={massUnitOptions} value={massUnit} onValueChange={(value) => setMassUnit(value as MassUnit)}>
+              <SelectTrigger id="propellant-mass-unit" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {massUnitOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+          <ToolNumberField
+            id="propellant-initial-mass"
+            label="Initial wet mass"
+            unit={massUnit}
+            value={initialMassValue}
+            onChange={(event) => setInitialMassValue(event.target.value)}
+          />
+          <ToolNumberField
+            id="propellant-final-mass"
+            label="Final dry mass"
+            unit={massUnit}
+            value={finalMassValue}
+            onChange={(event) => setFinalMassValue(event.target.value)}
+          />
+        </FieldGroup>
+        <ToolError message={error} />
+      </ToolConsole>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Column 1: Inputs and Results */}
-        <div className="border-border bg-card rounded-lg border p-6 shadow-lg">
-          <p className="text-muted-foreground mb-6">
-            Calculate the propellant mass fraction (PMF), a key performance
-            metric for rockets and spacecraft, based on initial (wet) and final
-            (dry) mass.
-          </p>
-
-          {/* Input Section */}
-          <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {/* Initial Mass */}
-            <div>
-              <Label htmlFor="initial-mass">Initial Mass (Wet)</Label>
-              <Input
-                type="number"
-                id="initial-mass"
-                value={initialMassValue}
-                onChange={(e) => setInitialMassValue(e.target.value)}
-                placeholder="e.g., 10000"
-                className="mt-1"
+      <ToolOutput aria-label="Propellant mass fraction result">
+        {result && visualizationResult ? (
+          <div className="grid min-w-0 gap-6">
+            <ToolVisual
+              title="Vehicle mass split"
+              label={`${formatNumber(result.propellantMassFraction * 100, 1)}% propellant`}
+              description="The existing mass-split view compares propellant and dry mass within the initial wet mass."
+            >
+              <Visualization {...visualizationResult} />
+            </ToolVisual>
+            <Separator />
+            <ToolMetrics>
+              <ToolMetric
+                icon={PieChart}
+                label="Propellant mass fraction"
+                value={formatNumber(result.propellantMassFraction, 3)}
+                detail={`${formatNumber(result.propellantMassFraction * 100, 1)}% of wet mass`}
               />
-            </div>
-
-            {/* Final Mass */}
-            <div>
-              <Label htmlFor="final-mass">Final Mass (Dry)</Label>
-              <Input
-                type="number"
-                id="final-mass"
-                value={finalMassValue}
-                onChange={(e) => setFinalMassValue(e.target.value)}
-                placeholder="e.g., 2000"
-                className="mt-1"
+              <ToolMetric
+                icon={Scale}
+                label="Dry mass fraction"
+                value={formatNumber(result.structuralMassFraction, 3)}
+                detail={`${formatNumber(result.structuralMassFraction * 100, 1)}% of wet mass`}
               />
-            </div>
-
-            {/* Unit Selector */}
-            <div>
-              <Label htmlFor="unit">Unit</Label>
-              <Select
-                value={massUnit}
-                onValueChange={(value) => setMassUnit(value as MassUnit)}
-              >
-                <SelectTrigger className="mt-1 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="kg">Kilograms (kg)</SelectItem>
-                  <SelectItem value="lb">Pounds (lb)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+              <ToolMetric
+                icon={Weight}
+                label="Initial mass"
+                value={`${formatNumber(convert(result.initialMass), 1)} ${massUnit}`}
+                detail="Wet mass before burn"
+              />
+              <ToolMetric
+                icon={Fuel}
+                label="Propellant mass"
+                value={`${formatNumber(convert(result.propellantMass), 1)} ${massUnit}`}
+                detail={`${formatNumber(convert(result.structuralMass), 1)} ${massUnit} dry mass`}
+              />
+            </ToolMetrics>
           </div>
-
-          {error && (
-            <div className="bg-destructive/10 mb-6 rounded-md p-4">
-              <p className="text-destructive text-sm font-medium">
-                <span className="font-bold">Error:</span> {error}
-              </p>
-            </div>
-          )}
-
-          {/* Results Section */}
-          {formattedResults && (
-            <div>
-              <h2 className="text-foreground mb-4 text-xl font-semibold">
-                Results:
-              </h2>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {/* Propellant Mass Fraction */}
-                <div className="border-border flex items-start gap-4 rounded-lg border p-4">
-                  <FaGasPump className="mt-1 h-6 w-6 shrink-0 text-green-600" />
-                  <div>
-                    <div className="text-foreground font-medium">
-                      Propellant Mass Fraction
-                    </div>
-                    <div className="text-muted-foreground text-sm">
-                      {formattedResults.propellantMassFraction} (
-                      {formattedResults.propellantMassFractionPercent}%)
-                    </div>
-                  </div>
-                </div>
-
-                {/* Structural Mass Fraction */}
-                <div className="border-border flex items-start gap-4 rounded-lg border p-4">
-                  <FaBox className="mt-1 h-6 w-6 shrink-0 text-orange-600" />
-                  <div>
-                    <div className="text-foreground font-medium">
-                      Structural Mass Fraction
-                    </div>
-                    <div className="text-muted-foreground text-sm">
-                      {formattedResults.structuralMassFraction} (
-                      {formattedResults.structuralMassFractionPercent}%)
-                    </div>
-                  </div>
-                </div>
-
-                {/* Mass Values */}
-                <div className="border-border flex items-start gap-4 rounded-lg border p-4">
-                  <FaWeightHanging className="mt-1 h-6 w-6 shrink-0 text-blue-500" />
-                  <div>
-                    <div className="text-foreground font-medium">
-                      Initial Mass
-                    </div>
-                    <div className="text-muted-foreground text-sm">
-                      {formattedResults.initialMass} {massUnit}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="border-border flex items-start gap-4 rounded-lg border p-4">
-                  <FaGasPump className="mt-1 h-6 w-6 shrink-0 text-green-500" />
-                  <div>
-                    <div className="text-foreground font-medium">
-                      Propellant Mass
-                    </div>
-                    <div className="text-muted-foreground text-sm">
-                      {formattedResults.propellantMass} {massUnit}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Column 2: Visualization */}
-        <div className="border-border bg-card flex items-center justify-center rounded-lg border p-6 shadow-lg">
-          {rawResultsForViz ? (
-            <Visualization {...rawResultsForViz} />
-          ) : (
-            <div className="text-muted-foreground text-center">
-              <FaGasPump className="mx-auto mb-4 h-16 w-16 opacity-50" />
-              <p className="text-lg font-medium">
-                Enter values to see visualization
-              </p>
-              <p className="text-sm">
-                The chart will show mass distribution and fractions
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Theory Section */}
-      <Theory toolKey="propellant-mass-fraction" />
-
-      {/* Open Source Card */}
-      <OpenSourceCard />
-    </div>
+        ) : (
+          <ToolEmpty>Correct the masses to restore the vehicle mass-split visualization.</ToolEmpty>
+        )}
+      </ToolOutput>
+    </ToolPage>
   );
 }

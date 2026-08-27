@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { getToolPageMetadata } from "../../components/tool-metadata";
 
-export const metadata: Metadata = {
-  title: "AeroVia - Normal Shock Calculator",
-  description: "Calculate property changes across a normal shock wave in supersonic flow",
-};
+export const metadata = getToolPageMetadata("normal-shock");
 
-export default function NormalShockLayout({ children }: { children: React.ReactNode }) {
+export default function ToolLayout({ children }: { children: ReactNode }) {
   return children;
 }

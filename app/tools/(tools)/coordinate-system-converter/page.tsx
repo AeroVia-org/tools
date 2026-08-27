@@ -1,472 +1,586 @@
 "use client";
 
-// TODO: Add comprehensive math equation explanations in the Theory section
-// All mathematical formulas and conversion factors used in this tool must be clearly
-// explained with proper derivations so users understand the underlying calculations.
+import { Globe2, MapPin, MoveRight, Ruler } from "lucide-react";
+import { useState } from "react";
 
-// TODO: Add UTM/MGRS Converter tool
-// This current tool should be combined with the UTM/MGRS Converter to create a comprehensive
-// coordinate system converter that handles all coordinate transformations in one place.
-// This would provide better user experience and reduce maintenance overhead.
-
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { FaGlobe, FaArrowRight, FaMapMarkerAlt } from "react-icons/fa";
-import { Input } from "@packages/ui/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@packages/ui/components/ui/select";
-import { Label } from "@packages/ui/components/ui/label";
-import ToolTitle from "../../components/ToolTitle";
-import OpenSourceCard from "../../components/OpenSourceCard";
-import Theory from "../../components/Theory";
-import Visualization from "./visualization";
 import {
-  feetToMeters,
-  formatNumber,
-  llaToEcef,
-  metersToFeet,
-  ecefToLla,
-  ECEF,
-  LLA,
-  metersToNauticalMiles,
-  nauticalMilesToMeters,
-  metersToKilometers,
-  kilometersToMeters,
   degreesToDMS,
   dmsToDegrees,
-} from "./logic";
+  ecefToLla,
+  feetToMeters,
+  formatNumber,
+  kilometersToMeters,
+  llaToEcef,
+  llaToMgrs,
+  llaToUtm,
+  metersToFeet,
+  metersToKilometers,
+  metersToNauticalMiles,
+  mgrsToLla,
+  mgrsToUtm,
+  nauticalMilesToMeters,
+  utmToLla,
+  utmToMgrs,
+  type ECEF,
+  type LLA,
+  type MGRS,
+  type UTM,
+  type UtmHemisphere,
+} from "@packages/backend/tools/logic/coordinate-system-converter";
+import { Field, FieldGroup, FieldLabel } from "@packages/ui/components/ui/field";
+import { InputGroup, InputGroupInput } from "@packages/ui/components/ui/input-group";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@packages/ui/components/ui/select";
+import { Separator } from "@packages/ui/components/ui/separator";
+import { ToggleGroup, ToggleGroupItem } from "@packages/ui/components/ui/toggle-group";
+import {
+  ToolConsole,
+  ToolEmpty,
+  ToolError,
+  ToolMetric,
+  ToolMetrics,
+  ToolNumberField,
+  ToolOutput,
+  ToolPage,
+  ToolQuantityField,
+  ToolVisual,
+} from "../../components/tool-page";
+import Visualization from "./visualization";
 
 type LlaUnit = "m" | "ft" | "nmi" | "km";
 type CoordinateFormat = "decimal" | "dms";
+type ConversionMode = "lla2ecef" | "ecef2lla" | "lla2utm" | "utm2lla" | "lla2mgrs" | "utm2mgrs" | "mgrs2lla";
+type DMS = { degrees: number; minutes: number; seconds: number };
 
-type DMS = {
-  degrees: number;
-  minutes: number;
-  seconds: number;
+const conversionModes: Array<{ value: ConversionMode; label: string }> = [
+  { value: "lla2ecef", label: "LLA → ECEF" },
+  { value: "ecef2lla", label: "ECEF → LLA" },
+  { value: "lla2utm", label: "LLA → UTM" },
+  { value: "utm2lla", label: "UTM → LLA" },
+  { value: "lla2mgrs", label: "LLA → MGRS" },
+  { value: "utm2mgrs", label: "UTM → MGRS" },
+  { value: "mgrs2lla", label: "MGRS → LLA" },
+];
+const mgrsPrecisionLabels: Record<number, string> = {
+  0: "100 km",
+  1: "10 km",
+  2: "1 km",
+  3: "100 m",
+  4: "10 m",
+  5: "1 m",
 };
+const llaUnitOptions = [
+  { value: "m", label: "m" },
+  { value: "ft", label: "ft" },
+  { value: "km", label: "km" },
+  { value: "nmi", label: "nmi" },
+];
+const mgrsPrecisionOptions = [
+  { value: "5", label: "1 m" },
+  { value: "4", label: "10 m" },
+  { value: "3", label: "100 m" },
+  { value: "2", label: "1 km" },
+  { value: "1", label: "10 km" },
+  { value: "0", label: "100 km" },
+] as const;
+const hemisphereOptions: Array<{ value: UtmHemisphere; label: string }> = [
+  { value: "N", label: "North" },
+  { value: "S", label: "South" },
+];
+const modeUsesLlaInput = (mode: ConversionMode) => mode === "lla2ecef" || mode === "lla2utm" || mode === "lla2mgrs";
+
+function altitudeToMeters(value: string, unit: LlaUnit) {
+  const altitude = Number.parseFloat(value || "0");
+  if (unit === "ft") return feetToMeters(altitude);
+  if (unit === "nmi") return nauticalMilesToMeters(altitude);
+  if (unit === "km") return kilometersToMeters(altitude);
+  return altitude;
+}
+
+function calculateCoordinateState(values: {
+  mode: ConversionMode;
+  coordinateFormat: CoordinateFormat;
+  latDeg: string;
+  lonDeg: string;
+  altInput: string;
+  altUnit: LlaUnit;
+  latDMS: DMS;
+  lonDMS: DMS;
+  x: string;
+  y: string;
+  z: string;
+  utmZone: string;
+  utmHemisphere: UtmHemisphere;
+  utmEasting: string;
+  utmNorthing: string;
+  mgrsInput: string;
+  mgrsPrecision: string;
+}) {
+  let resultEcef: ECEF | null = null;
+  let resultLla: LLA | null = null;
+  let resultUtm: UTM | null = null;
+  let resultMgrs: MGRS | null = null;
+  let visualizationLla: LLA | null = null;
+  let visualizationEcef: ECEF | null = null;
+
+  try {
+    if (modeUsesLlaInput(values.mode)) {
+      const lat =
+        values.coordinateFormat === "decimal" ? Number.parseFloat(values.latDeg) : dmsToDegrees(values.latDMS);
+      const lon =
+        values.coordinateFormat === "decimal" ? Number.parseFloat(values.lonDeg) : dmsToDegrees(values.lonDMS);
+      const alt = altitudeToMeters(values.altInput, values.altUnit);
+      if (![lat, lon, alt].every(Number.isFinite))
+        throw new Error("Please enter valid latitude, longitude, and altitude values.");
+      const lla = { latDeg: lat, lonDeg: lon, alt };
+      visualizationLla = lla;
+      if (values.mode === "lla2ecef") {
+        resultEcef = llaToEcef(lla);
+        visualizationEcef = resultEcef;
+      } else if (values.mode === "lla2utm") resultUtm = llaToUtm(lla);
+      else resultMgrs = llaToMgrs(lla, Number(values.mgrsPrecision));
+    } else if (values.mode === "ecef2lla") {
+      const ecef = { x: Number.parseFloat(values.x), y: Number.parseFloat(values.y), z: Number.parseFloat(values.z) };
+      if (![ecef.x, ecef.y, ecef.z].every(Number.isFinite)) throw new Error("Please enter valid X, Y, and Z values.");
+      resultLla = ecefToLla(ecef);
+      visualizationLla = resultLla;
+      visualizationEcef = ecef;
+    } else if (values.mode === "utm2lla" || values.mode === "utm2mgrs") {
+      const utm = {
+        zone: Number(values.utmZone),
+        hemisphere: values.utmHemisphere,
+        easting: Number.parseFloat(values.utmEasting),
+        northing: Number.parseFloat(values.utmNorthing),
+      };
+      resultUtm = utm;
+      resultLla = utmToLla(utm);
+      visualizationLla = resultLla;
+      if (values.mode === "utm2mgrs") resultMgrs = utmToMgrs(utm, Number(values.mgrsPrecision));
+    } else {
+      resultUtm = mgrsToUtm(values.mgrsInput);
+      resultLla = mgrsToLla(values.mgrsInput);
+      visualizationLla = resultLla;
+    }
+    return { resultEcef, resultLla, resultUtm, resultMgrs, visualizationLla, visualizationEcef, error: null };
+  } catch (caughtError) {
+    return {
+      resultEcef,
+      resultLla,
+      resultUtm,
+      resultMgrs,
+      visualizationLla,
+      visualizationEcef,
+      error: caughtError instanceof Error ? caughtError.message : "Unable to convert the coordinates.",
+    };
+  }
+}
 
 export default function CoordinateSystemConverterPage() {
-  const [mode, setMode] = useState<"lla2ecef" | "ecef2lla">("lla2ecef");
-
-  // LLA inputs
+  const [mode, setMode] = useState<ConversionMode>("lla2ecef");
   const [coordinateFormat, setCoordinateFormat] = useState<CoordinateFormat>("decimal");
-  // Default values
   const [latDeg, setLatDeg] = useState("22.5");
   const [lonDeg, setLonDeg] = useState("47.3");
   const [altInput, setAltInput] = useState("100");
   const [altUnit, setAltUnit] = useState<LlaUnit>("km");
-
-  // DMS inputs
   const [latDMS, setLatDMS] = useState<DMS>({ degrees: 22, minutes: 30, seconds: 0 });
   const [lonDMS, setLonDMS] = useState<DMS>({ degrees: 47, minutes: 18, seconds: 0 });
-
-  // ECEF inputs - calculated from default LLA values (22.5° lat, 47.3° lon, 100 km alt)
   const [x, setX] = useState("4060758.2");
   const [y, setY] = useState("4400601.6");
   const [z, setZ] = useState("2463925.3");
+  const [utmZone, setUtmZone] = useState("38");
+  const [utmHemisphere, setUtmHemisphere] = useState<UtmHemisphere>("N");
+  const [utmEasting, setUtmEasting] = useState("531730.8");
+  const [utmNorthing, setUtmNorthing] = useState("2487754.7");
+  const [mgrsInput, setMgrsInput] = useState("31UDQ4825211954");
+  const [mgrsPrecision, setMgrsPrecision] = useState("5");
 
-  // Results & errors
-  const [error, setError] = useState<string | null>(null);
-  const [resultEcef, setResultEcef] = useState<ECEF | null>(null);
-  const [resultLla, setResultLla] = useState<LLA | null>(null);
+  const state = calculateCoordinateState({
+    mode,
+    coordinateFormat,
+    latDeg,
+    lonDeg,
+    altInput,
+    altUnit,
+    latDMS,
+    lonDMS,
+    x,
+    y,
+    z,
+    utmZone,
+    utmHemisphere,
+    utmEasting,
+    utmNorthing,
+    mgrsInput,
+    mgrsPrecision,
+  });
+  const modeLabel = conversionModes.find((option) => option.value === mode)?.label;
 
-  const altMeters = useMemo(() => {
-    const a = parseFloat(altInput || "0");
-    switch (altUnit) {
-      case "ft":
-        return feetToMeters(a);
-      case "nmi":
-        return nauticalMilesToMeters(a);
-      case "km":
-        return kilometersToMeters(a);
-      default:
-        return a;
+  const handleCoordinateFormatChange = (nextFormat: CoordinateFormat) => {
+    if (nextFormat === coordinateFormat) return;
+    if (nextFormat === "dms") {
+      if (Number.isFinite(Number.parseFloat(latDeg))) setLatDMS(degreesToDMS(Number.parseFloat(latDeg)));
+      if (Number.isFinite(Number.parseFloat(lonDeg))) setLonDMS(degreesToDMS(Number.parseFloat(lonDeg)));
+    } else {
+      setLatDeg(dmsToDegrees(latDMS).toString());
+      setLonDeg(dmsToDegrees(lonDMS).toString());
     }
-  }, [altInput, altUnit]);
-
-  const handleCalculate = useCallback(() => {
-    setError(null);
-    setResultEcef(null);
-    setResultLla(null);
-
-    try {
-      if (mode === "lla2ecef") {
-        let lat: number, lon: number;
-
-        if (coordinateFormat === "decimal") {
-          lat = parseFloat(latDeg);
-          lon = parseFloat(lonDeg);
-        } else {
-          lat = dmsToDegrees(latDMS);
-          lon = dmsToDegrees(lonDMS);
-        }
-
-        if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(altMeters)) {
-          throw new Error("Please enter valid numeric values for latitude, longitude, and altitude.");
-        }
-        if (lat < -90 || lat > 90) throw new Error("Latitude must be between -90 and 90 degrees.");
-        if (lon < -180 || lon > 180) throw new Error("Longitude must be between -180 and 180 degrees.");
-        const ecef = llaToEcef({ latDeg: lat, lonDeg: lon, alt: altMeters });
-        setResultEcef(ecef);
-      } else {
-        const xi = parseFloat(x);
-        const yi = parseFloat(y);
-        const zi = parseFloat(z);
-        if (!Number.isFinite(xi) || !Number.isFinite(yi) || !Number.isFinite(zi)) {
-          throw new Error("Please enter valid numeric values for X, Y, and Z.");
-        }
-        const lla = ecefToLla({ x: xi, y: yi, z: zi });
-        setResultLla(lla);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "An unknown error occurred.");
-    }
-  }, [mode, coordinateFormat, latDeg, lonDeg, latDMS, lonDMS, altMeters, x, y, z]);
-
-  // Sync decimal and DMS values
-  useEffect(() => {
-    if (coordinateFormat === "decimal") {
-      const lat = parseFloat(latDeg);
-      const lon = parseFloat(lonDeg);
-      if (Number.isFinite(lat)) {
-        setLatDMS(degreesToDMS(lat));
-      }
-      if (Number.isFinite(lon)) {
-        setLonDMS(degreesToDMS(lon));
-      }
-    }
-  }, [latDeg, lonDeg, coordinateFormat]);
-
-  useEffect(() => {
-    if (coordinateFormat === "dms") {
-      const lat = dmsToDegrees(latDMS);
-      const lon = dmsToDegrees(lonDMS);
-      setLatDeg(lat.toString());
-      setLonDeg(lon.toString());
-    }
-  }, [latDMS, lonDMS, coordinateFormat]);
-
-  useEffect(() => {
-    handleCalculate();
-  }, [handleCalculate]);
+    setCoordinateFormat(nextFormat);
+  };
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Title */}
-      <ToolTitle toolKey="coordinate-system-converter" />
+    <ToolPage toolKey="coordinate-system-converter">
+      <ToolConsole>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="conversion-mode">Conversion mode</FieldLabel>
+            <Select items={conversionModes} value={mode} onValueChange={(value) => setMode(value as ConversionMode)}>
+              <SelectTrigger id="conversion-mode" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {conversionModes.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Input Card */}
-        <div className="border-border bg-card rounded-lg border p-6 shadow-lg">
-          <p className="text-muted-foreground mb-6">
-            Enter coordinates to convert between geodetic and ECEF systems. Uses the WGS84 reference ellipsoid.
-          </p>
-
-          {/* Mode toggle */}
-          <div className="mb-6">
-            <Label className="mb-1">Conversion Mode</Label>
-            <div className="bg-muted flex space-x-4 rounded-md p-1">
-              {(["lla2ecef", "ecef2lla"] as Array<"lla2ecef" | "ecef2lla">).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => setMode(m)}
-                  className={`w-full rounded-md px-3 py-2 text-center text-sm font-medium transition-colors ${
-                    mode === m ? "bg-card text-primary shadow" : "text-muted-foreground hover:bg-accent"
-                  }`}
+          {modeUsesLlaInput(mode) && (
+            <>
+              <Field>
+                <FieldLabel id="coordinate-format">Coordinate format</FieldLabel>
+                <ToggleGroup
+                  aria-labelledby="coordinate-format"
+                  className="grid w-full grid-cols-2"
+                  spacing={0}
+                  variant="outline"
+                  value={[coordinateFormat]}
+                  onValueChange={(values) => values[0] && handleCoordinateFormatChange(values[0] as CoordinateFormat)}
                 >
-                  {m === "lla2ecef" ? "LLA → ECEF" : "ECEF → LLA"}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Coordinate format toggle (only for LLA mode) */}
-          {mode === "lla2ecef" && (
-            <div className="mb-6">
-              <Label className="mb-1">Coordinate Format</Label>
-              <div className="bg-muted flex space-x-4 rounded-md p-1">
-                {(["decimal", "dms"] as Array<CoordinateFormat>).map((format) => (
-                  <button
-                    key={format}
-                    onClick={() => setCoordinateFormat(format)}
-                    className={`w-full rounded-md px-3 py-2 text-center text-sm font-medium transition-colors ${
-                      coordinateFormat === format
-                        ? "bg-card text-primary shadow"
-                        : "text-muted-foreground hover:bg-accent"
-                    }`}
-                  >
-                    {format === "decimal" ? "Decimal Degrees" : "DMS"}
-                  </button>
-                ))}
-              </div>
-            </div>
+                  <ToggleGroupItem value="decimal">Decimal degrees</ToggleGroupItem>
+                  <ToggleGroupItem value="dms">DMS</ToggleGroupItem>
+                </ToggleGroup>
+              </Field>
+              {coordinateFormat === "decimal" ? (
+                <>
+                  <ToolNumberField
+                    id="latitude"
+                    label="Latitude"
+                    unit="deg"
+                    value={latDeg}
+                    onChange={(event) => setLatDeg(event.target.value)}
+                  />
+                  <ToolNumberField
+                    id="longitude"
+                    label="Longitude"
+                    unit="deg"
+                    value={lonDeg}
+                    onChange={(event) => setLonDeg(event.target.value)}
+                  />
+                </>
+              ) : (
+                <>
+                  <DmsInput idPrefix="latitude" label="Latitude" value={latDMS} onChange={setLatDMS} />
+                  <DmsInput idPrefix="longitude" label="Longitude" value={lonDMS} onChange={setLonDMS} />
+                </>
+              )}
+              <ToolQuantityField
+                id="altitude"
+                label="Altitude"
+                value={altInput}
+                onChange={(event) => setAltInput(event.target.value)}
+                unit={altUnit}
+                units={llaUnitOptions}
+                onUnitChange={(unit) => setAltUnit(unit as LlaUnit)}
+              />
+              {mode === "lla2mgrs" && (
+                <PrecisionSelect id="mgrs-precision" value={mgrsPrecision} onChange={setMgrsPrecision} />
+              )}
+            </>
           )}
 
-          {/* Input fields - only show required fields based on mode */}
-          <div className="space-y-6">
-            {mode === "lla2ecef" ? (
-              /* LLA inputs for LLA → ECEF conversion */
-              <div className="space-y-4">
-                {coordinateFormat === "decimal" ? (
-                  /* Decimal degrees inputs */
-                  <>
-                    <div>
-                      <Label>Latitude (°)</Label>
-                      <Input
-                        type="number"
-                        value={latDeg}
-                        onChange={(e) => setLatDeg(e.target.value)}
-                        className="mt-1"
-                      />
-                    </div>
-                    <div>
-                      <Label>Longitude (°)</Label>
-                      <Input
-                        type="number"
-                        value={lonDeg}
-                        onChange={(e) => setLonDeg(e.target.value)}
-                        className="mt-1"
-                      />
-                    </div>
-                  </>
-                ) : (
-                  /* DMS inputs */
-                  <>
-                    <div>
-                      <Label>Latitude (DMS)</Label>
-                      <div className="mt-1 grid grid-cols-3 gap-2">
-                        <div>
-                          <Label>Degrees</Label>
-                          <Input
-                            type="number"
-                            value={latDMS.degrees}
-                            onChange={(e) =>
-                              setLatDMS((prev) => ({ ...prev, degrees: parseFloat(e.target.value) || 0 }))
-                            }
-                          />
-                        </div>
-                        <div>
-                          <Label>Minutes</Label>
-                          <Input
-                            type="number"
-                            value={latDMS.minutes}
-                            onChange={(e) =>
-                              setLatDMS((prev) => ({ ...prev, minutes: parseFloat(e.target.value) || 0 }))
-                            }
-                          />
-                        </div>
-                        <div>
-                          <Label>Seconds</Label>
-                          <Input
-                            type="number"
-                            value={latDMS.seconds}
-                            onChange={(e) =>
-                              setLatDMS((prev) => ({ ...prev, seconds: parseFloat(e.target.value) || 0 }))
-                            }
-                          />
-                        </div>
-                      </div>
-                    </div>
-                    <div>
-                      <Label>Longitude (DMS)</Label>
-                      <div className="mt-1 grid grid-cols-3 gap-2">
-                        <div>
-                          <Label>Degrees</Label>
-                          <Input
-                            type="number"
-                            value={lonDMS.degrees}
-                            onChange={(e) =>
-                              setLonDMS((prev) => ({ ...prev, degrees: parseFloat(e.target.value) || 0 }))
-                            }
-                          />
-                        </div>
-                        <div>
-                          <Label>Minutes</Label>
-                          <Input
-                            type="number"
-                            value={lonDMS.minutes}
-                            onChange={(e) =>
-                              setLonDMS((prev) => ({ ...prev, minutes: parseFloat(e.target.value) || 0 }))
-                            }
-                          />
-                        </div>
-                        <div>
-                          <Label>Seconds</Label>
-                          <Input
-                            type="number"
-                            value={lonDMS.seconds}
-                            onChange={(e) =>
-                              setLonDMS((prev) => ({ ...prev, seconds: parseFloat(e.target.value) || 0 }))
-                            }
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                <div className="grid grid-cols-5 gap-2">
-                  <div className="col-span-3">
-                    <Label>Altitude</Label>
-                    <Input
-                      type="number"
-                      value={altInput}
-                      onChange={(e) => setAltInput(e.target.value)}
-                      className="mt-1"
-                    />
-                  </div>
-                  <div className="col-span-2">
-                    <Label>Unit</Label>
-                    <Select value={altUnit} onValueChange={(v) => setAltUnit(v as LlaUnit)}>
-                      <SelectTrigger className="mt-1 w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="m">meters (m)</SelectItem>
-                        <SelectItem value="ft">feet (ft)</SelectItem>
-                        <SelectItem value="km">kilometers (km)</SelectItem>
-                        <SelectItem value="nmi">nautical miles (nmi)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              /* ECEF inputs for ECEF → LLA conversion */
-              <div className="space-y-4">
-                <div>
-                  <Label>X</Label>
-                  <Input type="number" value={x} onChange={(e) => setX(e.target.value)} className="mt-1" />
-                </div>
-                <div>
-                  <Label>Y</Label>
-                  <Input type="number" value={y} onChange={(e) => setY(e.target.value)} className="mt-1" />
-                </div>
-                <div>
-                  <Label>Z</Label>
-                  <Input type="number" value={z} onChange={(e) => setZ(e.target.value)} className="mt-1" />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Error Message */}
-          {error && (
-            <div className="bg-destructive/10 mt-6 rounded-md p-4">
-              <p className="text-destructive text-sm font-medium">
-                <span className="font-bold">Error:</span> {error}
-              </p>
-            </div>
+          {mode === "ecef2lla" && (
+            <>
+              <ToolNumberField
+                id="ecef-x"
+                label="X"
+                unit="m"
+                value={x}
+                onChange={(event) => setX(event.target.value)}
+              />
+              <ToolNumberField
+                id="ecef-y"
+                label="Y"
+                unit="m"
+                value={y}
+                onChange={(event) => setY(event.target.value)}
+              />
+              <ToolNumberField
+                id="ecef-z"
+                label="Z"
+                unit="m"
+                value={z}
+                onChange={(event) => setZ(event.target.value)}
+              />
+            </>
           )}
-        </div>
 
-        {/* Visualization + Results (merged) */}
-        <div className="border-border bg-card overflow-hidden rounded-lg border p-0 shadow-lg">
-          <div className="p-0">
-            <Visualization
-              llaData={
-                mode === "lla2ecef"
-                  ? coordinateFormat === "decimal"
-                    ? { latDeg: parseFloat(latDeg), lonDeg: parseFloat(lonDeg), alt: altMeters }
-                    : { latDeg: dmsToDegrees(latDMS), lonDeg: dmsToDegrees(lonDMS), alt: altMeters }
-                  : resultLla
-              }
-              ecefData={mode === "ecef2lla" ? { x: parseFloat(x), y: parseFloat(y), z: parseFloat(z) } : resultEcef}
+          {(mode === "utm2lla" || mode === "utm2mgrs") && (
+            <>
+              <ToolNumberField
+                id="utm-zone"
+                label="UTM zone"
+                min="1"
+                max="60"
+                step="1"
+                value={utmZone}
+                onChange={(event) => setUtmZone(event.target.value)}
+              />
+              <Field>
+                <FieldLabel htmlFor="utm-hemisphere">Hemisphere</FieldLabel>
+                <Select
+                  items={hemisphereOptions}
+                  value={utmHemisphere}
+                  onValueChange={(value) => setUtmHemisphere(value as UtmHemisphere)}
+                >
+                  <SelectTrigger id="utm-hemisphere" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {hemisphereOptions.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <ToolNumberField
+                id="utm-easting"
+                label="Easting"
+                unit="m"
+                value={utmEasting}
+                onChange={(event) => setUtmEasting(event.target.value)}
+              />
+              <ToolNumberField
+                id="utm-northing"
+                label="Northing"
+                unit="m"
+                value={utmNorthing}
+                onChange={(event) => setUtmNorthing(event.target.value)}
+              />
+              {mode === "utm2mgrs" && (
+                <PrecisionSelect id="utm-mgrs-precision" value={mgrsPrecision} onChange={setMgrsPrecision} />
+              )}
+            </>
+          )}
+
+          {mode === "mgrs2lla" && (
+            <Field>
+              <FieldLabel htmlFor="mgrs-input">MGRS reference</FieldLabel>
+              <InputGroup>
+                <InputGroupInput
+                  id="mgrs-input"
+                  value={mgrsInput}
+                  onChange={(event) => setMgrsInput(event.target.value)}
+                  className="font-mono"
+                />
+              </InputGroup>
+            </Field>
+          )}
+        </FieldGroup>
+        <ToolError message={state.error} />
+      </ToolConsole>
+
+      <ToolOutput aria-label="coordinate-system-converter result">
+        {!state.error ? (
+          <div className="grid gap-6">
+            <ToolVisual
+              title="Coordinate geometry"
+              label={modeLabel}
+              description="The globe preserves the existing geodetic and Earth-centered coordinate relationship."
+            >
+              <Visualization llaData={state.visualizationLla} ecefData={state.visualizationEcef} />
+            </ToolVisual>
+            <Separator />
+            <ResultContent
+              mode={mode}
+              ecef={state.resultEcef}
+              lla={state.resultLla}
+              utm={state.resultUtm}
+              mgrs={state.resultMgrs}
             />
           </div>
+        ) : (
+          <ToolEmpty>Correct the inputs to restore the coordinate conversion.</ToolEmpty>
+        )}
+      </ToolOutput>
+    </ToolPage>
+  );
+}
 
-          <div className="border-border border-t p-6">
-            <h2 className="text-foreground mb-4 text-lg font-semibold">Conversion Results</h2>
-            {mode === "lla2ecef" ? (
-              resultEcef ? (
-                <div className="border-border rounded-lg border p-4">
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-2">
-                      <FaGlobe className="h-5 w-5 text-blue-600" />
-                      <span className="text-foreground font-medium">X:</span>
-                      <span className="text-foreground font-semibold">{formatNumber(resultEcef.x, 8)} m</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <FaGlobe className="h-5 w-5 text-purple-600" />
-                      <span className="text-foreground font-medium">Y:</span>
-                      <span className="text-foreground font-semibold">{formatNumber(resultEcef.y, 8)} m</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <FaGlobe className="h-5 w-5 text-green-600" />
-                      <span className="text-foreground font-medium">Z:</span>
-                      <span className="text-foreground font-semibold">{formatNumber(resultEcef.z, 8)} m</span>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-muted-foreground flex h-24 items-center justify-center">
-                  <p>Enter LLA values to see ECEF results</p>
-                </div>
-              )
-            ) : resultLla ? (
-              <div className="border-border rounded-lg border p-4">
-                <div className="space-y-4">
-                  {/* Latitude */}
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <div className="flex items-center gap-2">
-                      <FaMapMarkerAlt className="h-5 w-5 text-blue-600" />
-                      <span className="text-foreground font-medium">Latitude:</span>
-                      <span className="text-foreground font-semibold">{formatNumber(resultLla.latDeg, 8)}°</span>
-                    </div>
-                    <div className="text-muted-foreground text-sm">
-                      (
-                      {(() => {
-                        const dms = degreesToDMS(resultLla.latDeg);
-                        return `${dms.degrees}° ${dms.minutes}' ${formatNumber(dms.seconds, 2)}"`;
-                      })()}
-                      )
-                    </div>
-                  </div>
+function PrecisionSelect({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>MGRS precision</FieldLabel>
+      <Select
+        items={mgrsPrecisionOptions}
+        value={value}
+        onValueChange={(nextValue) => nextValue !== null && onChange(nextValue)}
+      >
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {mgrsPrecisionOptions.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
 
-                  {/* Longitude */}
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <div className="flex items-center gap-2">
-                      <FaMapMarkerAlt className="h-5 w-5 text-purple-600" />
-                      <span className="text-foreground font-medium">Longitude:</span>
-                      <span className="text-foreground font-semibold">{formatNumber(resultLla.lonDeg, 8)}°</span>
-                    </div>
-                    <div className="text-muted-foreground text-sm">
-                      (
-                      {(() => {
-                        const dms = degreesToDMS(resultLla.lonDeg);
-                        return `${dms.degrees}° ${dms.minutes}' ${formatNumber(dms.seconds, 2)}"`;
-                      })()}
-                      )
-                    </div>
-                  </div>
-
-                  {/* Altitude */}
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center gap-2">
-                      <FaArrowRight className="h-5 w-5 text-green-600" />
-                      <span className="text-foreground font-medium">Altitude:</span>
-                      <span className="text-foreground font-semibold">{formatNumber(resultLla.alt, 6)} m</span>
-                    </div>
-                    <div className="text-muted-foreground text-sm">
-                      {formatNumber(metersToFeet(resultLla.alt), 6)} ft /{" "}
-                      {formatNumber(metersToKilometers(resultLla.alt), 6)} km /{" "}
-                      {formatNumber(metersToNauticalMiles(resultLla.alt), 6)} nmi
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="text-muted-foreground flex h-24 items-center justify-center">
-                <p>Enter ECEF values to see LLA results</p>
-              </div>
-            )}
-          </div>
-        </div>
+function DmsInput({
+  idPrefix,
+  label,
+  value,
+  onChange,
+}: {
+  idPrefix: string;
+  label: string;
+  value: DMS;
+  onChange: (value: DMS | ((previous: DMS) => DMS)) => void;
+}) {
+  return (
+    <Field>
+      <FieldLabel>{label} (DMS)</FieldLabel>
+      <div className="grid grid-cols-3 gap-2">
+        <ToolNumberField
+          id={`${idPrefix}-degrees`}
+          label="Degrees"
+          value={String(value.degrees)}
+          onChange={(event) =>
+            onChange((previous) => ({ ...previous, degrees: Number.parseFloat(event.target.value) || 0 }))
+          }
+        />
+        <ToolNumberField
+          id={`${idPrefix}-minutes`}
+          label="Minutes"
+          value={String(value.minutes)}
+          onChange={(event) =>
+            onChange((previous) => ({ ...previous, minutes: Number.parseFloat(event.target.value) || 0 }))
+          }
+        />
+        <ToolNumberField
+          id={`${idPrefix}-seconds`}
+          label="Seconds"
+          value={String(value.seconds)}
+          onChange={(event) =>
+            onChange((previous) => ({ ...previous, seconds: Number.parseFloat(event.target.value) || 0 }))
+          }
+        />
       </div>
+    </Field>
+  );
+}
 
-      {/* Theory Section */}
-      <Theory toolKey="coordinate-system-converter" />
+function ResultContent({
+  mode,
+  ecef,
+  lla,
+  utm,
+  mgrs,
+}: {
+  mode: ConversionMode;
+  ecef: ECEF | null;
+  lla: LLA | null;
+  utm: UTM | null;
+  mgrs: MGRS | null;
+}) {
+  if (mode === "lla2ecef" && ecef) return <EcefResult ecef={ecef} />;
+  if (mode === "lla2utm" && utm) return <UtmResult utm={utm} />;
+  if ((mode === "lla2mgrs" || mode === "utm2mgrs") && mgrs) return <MgrsResult mgrs={mgrs} />;
+  if (mode === "mgrs2lla" && lla)
+    return (
+      <div className="grid gap-5">
+        {utm && <UtmResult utm={utm} />}
+        <LlaResult lla={lla} />
+      </div>
+    );
+  if (lla) return <LlaResult lla={lla} />;
+  return <ToolEmpty>Enter source coordinates to see converted values.</ToolEmpty>;
+}
 
-      {/* Open Source Card */}
-      <OpenSourceCard />
-    </div>
+function EcefResult({ ecef }: { ecef: ECEF }) {
+  return (
+    <ToolMetrics>
+      <ToolMetric icon={Globe2} label="X" value={`${formatNumber(ecef.x, 8)} m`} />
+      <ToolMetric icon={Globe2} label="Y" value={`${formatNumber(ecef.y, 8)} m`} />
+      <ToolMetric icon={Globe2} label="Z" value={`${formatNumber(ecef.z, 8)} m`} />
+    </ToolMetrics>
+  );
+}
+function UtmResult({ utm }: { utm: UTM }) {
+  return (
+    <ToolMetrics>
+      <ToolMetric icon={MapPin} label="Zone" value={`${utm.zone}${utm.band ?? ""} ${utm.hemisphere}`} />
+      <ToolMetric icon={MoveRight} label="Easting" value={`${formatNumber(utm.easting, 8)} m`} />
+      <ToolMetric icon={MoveRight} label="Northing" value={`${formatNumber(utm.northing, 8)} m`} />
+    </ToolMetrics>
+  );
+}
+function MgrsResult({ mgrs }: { mgrs: MGRS }) {
+  return (
+    <ToolMetrics>
+      <ToolMetric
+        icon={MapPin}
+        label="MGRS"
+        value={<span className="font-mono">{mgrs.mgrs}</span>}
+        detail={`Precision: ${mgrsPrecisionLabels[mgrs.precision]}`}
+      />
+    </ToolMetrics>
+  );
+}
+function LlaResult({ lla }: { lla: LLA }) {
+  const latitude = degreesToDMS(lla.latDeg);
+  const longitude = degreesToDMS(lla.lonDeg);
+  return (
+    <ToolMetrics>
+      <ToolMetric
+        icon={MapPin}
+        label="Latitude"
+        value={`${formatNumber(lla.latDeg, 8)} deg`}
+        detail={`${latitude.degrees} deg ${latitude.minutes}' ${formatNumber(latitude.seconds, 2)}"`}
+      />
+      <ToolMetric
+        icon={MapPin}
+        label="Longitude"
+        value={`${formatNumber(lla.lonDeg, 8)} deg`}
+        detail={`${longitude.degrees} deg ${longitude.minutes}' ${formatNumber(longitude.seconds, 2)}"`}
+      />
+      <ToolMetric
+        icon={Ruler}
+        label="Altitude"
+        value={`${formatNumber(lla.alt, 6)} m`}
+        detail={`${formatNumber(metersToFeet(lla.alt), 3)} ft · ${formatNumber(metersToKilometers(lla.alt), 6)} km · ${formatNumber(metersToNauticalMiles(lla.alt), 6)} nmi`}
+      />
+    </ToolMetrics>
   );
 }

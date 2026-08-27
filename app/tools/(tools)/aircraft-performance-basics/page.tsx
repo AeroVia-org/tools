@@ -1,187 +1,284 @@
 "use client";
 
-// TODO: Implement Aircraft Performance Basics Calculator
-// This tool focuses on fundamental aerodynamic performance characteristics
+import { Gauge, Plane, TrendingDown, Zap } from "lucide-react";
+import { useState } from "react";
 
-// CORE FUNCTIONALITY TO IMPLEMENT:
-// 1. Maximum Lift-to-Drag Ratio (L/D)max:
-//    - Calculation from drag polar: (L/D)max = 1/(2√(CD0·K))
-//    - Optimal angle of attack for maximum L/D
-//    - Speed for maximum L/D: V(L/D)max = √(2W/(ρ·S·√(CD0/K)))
-//    - Altitude effects on L/D performance
+import {
+  calculateDragPolarPerformance,
+  calculatePerformanceAtSpeed,
+  generatePerformanceCurve,
+} from "@packages/backend/tools/logic/aircraft-performance-basics";
+import { FieldGroup } from "@packages/ui/components/ui/field";
+import { Separator } from "@packages/ui/components/ui/separator";
+import {
+  ToolConsole,
+  ToolEmpty,
+  ToolError,
+  ToolMetric,
+  ToolMetrics,
+  ToolNumberField,
+  ToolOutput,
+  ToolPage,
+  ToolQuantityField,
+  ToolVisual,
+} from "../../components/tool-page";
+import { useToolUnitPreference } from "../../components/use-tool-unit-preference";
+import { AircraftPerformanceVisualization } from "./visualization";
 
-// 2. Optimal Performance Velocities:
-//    - Velocity for maximum range: Vmax_range = V(L/D)max
-//    - Velocity for maximum endurance: Vmax_endurance = V(L/D)max/∛2
-//    - Velocity for minimum power: Vmin_power = V(L/D)max/∛4
-//    - Velocity for minimum drag: Vmin_drag = V(L/D)max
+type ForceUnit = "N" | "lbf";
+type AreaUnit = "m2" | "ft2";
+type DensityUnit = "kg/m3" | "slug/ft3";
+type SpeedUnit = "m/s" | "kt";
 
-// 3. Drag Polar Analysis:
-//    - Total drag coefficient: CD = CD0 + K·CL²
-//    - Parasite drag coefficient (CD0)
-//    - Induced drag coefficient (K·CL²)
-//    - Oswald efficiency factor (e)
-//    - Aspect ratio effects
+const forceUnitOptions = [
+  { value: "N", label: "N" },
+  { value: "lbf", label: "lbf" },
+];
+const areaUnitOptions = [
+  { value: "m2", label: "m²" },
+  { value: "ft2", label: "ft²" },
+];
+const densityUnitOptions = [
+  { value: "kg/m3", label: "kg/m³" },
+  { value: "slug/ft3", label: "slug/ft³" },
+];
+const speedUnitOptions = [
+  { value: "m/s", label: "m/s" },
+  { value: "kt", label: "kt" },
+];
 
-// 4. Power Required Analysis:
-//    - Power required: Preq = D·V = (CD·½·ρ·V³·S)
-//    - Power available from engine
-//    - Power margin analysis
-//    - Specific power (power-to-weight ratio)
+const LBF_TO_N = 4.4482216152605;
+const M2_TO_FT2 = 10.76391041671;
+const FT2_TO_M2 = 0.09290304;
+const KG_M3_TO_SLUG_FT3 = 0.001940320323631;
+const SLUG_FT3_TO_KG_M3 = 515.3788183932;
+const MPS_TO_KT = 1.9438444924406;
+const KT_TO_MPS = 0.51444444444444;
 
-// INPUT PARAMETERS TO INCLUDE:
-// - Aircraft weight (W)
-// - Wing area (S)
-// - Wing span (b)
-// - Aspect ratio (AR = b²/S)
-// - Zero-lift drag coefficient (CD0)
-// - Oswald efficiency factor (e)
-// - Altitude
-// - Temperature
-// - Engine power/thrust
+function formatInputValue(value: number) {
+  return Number.isInteger(value) ? value.toString() : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+}
 
-// CALCULATION METHODS TO IMPLEMENT:
-// 1. Drag Polar Calculations:
-//    - CD = CD0 + CL²/(π·AR·e)
-//    - K = 1/(π·AR·e)
-//    - (L/D)max = 1/(2√(CD0·K))
+function forceToN(value: number, unit: ForceUnit) {
+  return unit === "lbf" ? value * LBF_TO_N : value;
+}
 
-// 2. Velocity Calculations:
-//    - V(L/D)max = √(2W/(ρ·S·√(CD0/K)))
-//    - Vmax_range = V(L/D)max
-//    - Vmax_endurance = V(L/D)max/∛2
-//    - Vmin_power = V(L/D)max/∛4
+function areaToM2(value: number, unit: AreaUnit) {
+  return unit === "ft2" ? value * FT2_TO_M2 : value;
+}
 
-// 3. Performance Analysis:
-//    - Lift coefficient: CL = 2W/(ρ·V²·S)
-//    - Drag coefficient: CD = CD0 + K·CL²
-//    - Lift-to-drag ratio: L/D = CL/CD
+function densityToKgM3(value: number, unit: DensityUnit) {
+  return unit === "slug/ft3" ? value * SLUG_FT3_TO_KG_M3 : value;
+}
 
-// EDUCATIONAL CONTENT TO INCLUDE:
-// - Drag polar theory and equations
-// - Lift-to-drag ratio optimization
-// - Power required vs. power available
-// - Velocity optimization for different missions
-// - Altitude effects on performance
-// - Aspect ratio and efficiency factors
-// - Performance trade-offs
+function speedToMps(value: number, unit: SpeedUnit) {
+  return unit === "kt" ? value * KT_TO_MPS : value;
+}
 
-// VISUALIZATION FEATURES:
-// - Drag polar plots (CD vs CL)
-// - Power required curves
-// - L/D vs velocity plots
-// - Performance velocity comparison
-// - Altitude effects visualization
-// - Drag breakdown charts
+function calculatePerformanceState(values: {
+  weight: string;
+  weightUnit: ForceUnit;
+  wingArea: string;
+  areaUnit: AreaUnit;
+  aspectRatio: string;
+  oswaldEfficiency: string;
+  zeroLiftDragCoefficient: string;
+  airDensity: string;
+  densityUnit: DensityUnit;
+  trueAirspeed: string;
+  speedUnit: SpeedUnit;
+}) {
+  try {
+    const parsed = {
+      weightN: forceToN(Number.parseFloat(values.weight), values.weightUnit),
+      wingAreaM2: areaToM2(Number.parseFloat(values.wingArea), values.areaUnit),
+      aspectRatio: Number.parseFloat(values.aspectRatio),
+      oswaldEfficiency: Number.parseFloat(values.oswaldEfficiency),
+      zeroLiftDragCoefficient: Number.parseFloat(values.zeroLiftDragCoefficient),
+      airDensityKgM3: densityToKgM3(Number.parseFloat(values.airDensity), values.densityUnit),
+      trueAirspeedMps: speedToMps(Number.parseFloat(values.trueAirspeed), values.speedUnit),
+    };
 
-// EXAMPLE CALCULATIONS TO SUPPORT:
-// - General aviation aircraft (Cessna 172)
-// - Business jets (Citation series)
-// - Commercial airliners (Boeing 737)
-// - Military aircraft (F-16)
-// - Glider performance analysis
+    if (Object.values(parsed).some(Number.isNaN)) {
+      throw new Error("Please enter valid numbers for the aircraft and atmosphere inputs.");
+    }
 
-// INTEGRATION POINTS:
-// - ISA Calculator (atmospheric conditions)
-// - Aircraft Weight Calculator (weight effects)
-// - Lift & Drag Calculator (coefficient validation)
-// - Climb/Descent Performance (velocity optimization)
-// - Range/Endurance Analysis (optimal cruise conditions)
+    const common = {
+      weightN: parsed.weightN,
+      wingAreaM2: parsed.wingAreaM2,
+      aspectRatio: parsed.aspectRatio,
+      oswaldEfficiency: parsed.oswaldEfficiency,
+      zeroLiftDragCoefficient: parsed.zeroLiftDragCoefficient,
+      airDensityKgM3: parsed.airDensityKgM3,
+    };
 
-// VALIDATION DATA:
-// - Real aircraft performance data
-// - Industry standard correlations
-// - Flight test data
-// - Manufacturer specifications
-// - Academic performance models
-
-// TODO: Create logic.ts with performance calculation functions
-// TODO: Create Theory.tsx with comprehensive educational content
-// TODO: Implement interactive drag polar visualization
-// TODO: Add velocity optimization analysis
-// TODO: Include altitude effects calculations
-// TODO: Add aircraft database with performance data
-// TODO: Implement export functionality for performance reports
-
-import { FaPlaneDeparture, FaCalculator } from "react-icons/fa";
-import ToolTitle from "../../components/ToolTitle";
-import OpenSourceCard from "../../components/OpenSourceCard";
+    return {
+      optimum: calculateDragPolarPerformance(common),
+      speedPoint: calculatePerformanceAtSpeed({ ...common, trueAirspeedMps: parsed.trueAirspeedMps }),
+      curve: generatePerformanceCurve({ ...common, minSpeedMps: 20, maxSpeedMps: 95, pointCount: 56 }),
+      error: null,
+    };
+  } catch (caughtError) {
+    return {
+      optimum: null,
+      speedPoint: null,
+      curve: null,
+      error: caughtError instanceof Error ? caughtError.message : "Unable to calculate aircraft performance.",
+    };
+  }
+}
 
 export default function AircraftPerformanceBasicsPage() {
+  const { unitSystem, isResolved: isUnitPreferenceResolved } = useToolUnitPreference();
+
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Title */}
-      <ToolTitle toolKey="aircraft-performance-basics" />
+    <AircraftPerformanceWorkspace
+      key={isUnitPreferenceResolved ? unitSystem : "unresolved"}
+      unitSystem={isUnitPreferenceResolved ? unitSystem : "metric"}
+    />
+  );
+}
 
-      <div className="py-16 text-center">
-        <FaPlaneDeparture className="text-muted-foreground mx-auto mb-6 text-6xl" />
-        <h2 className="text-foreground mb-4 text-2xl font-bold">Aircraft Performance Basics</h2>
-        <p className="text-muted-foreground mx-auto mb-8 max-w-2xl text-lg">
-          Calculate maximum lift-to-drag ratio, optimal velocities for range and endurance, and basic aerodynamic
-          performance characteristics.
-        </p>
+function AircraftPerformanceWorkspace({ unitSystem }: { unitSystem: "metric" | "imperial" }) {
+  const isImperial = unitSystem === "imperial";
+  const [weight, setWeight] = useState(isImperial ? formatInputValue(10000 / LBF_TO_N) : "10000");
+  const [weightUnit, setWeightUnit] = useState<ForceUnit>(isImperial ? "lbf" : "N");
+  const [wingArea, setWingArea] = useState(isImperial ? formatInputValue(16.2 * M2_TO_FT2) : "16.2");
+  const [areaUnit, setAreaUnit] = useState<AreaUnit>(isImperial ? "ft2" : "m2");
+  const [aspectRatio, setAspectRatio] = useState("7.32");
+  const [oswaldEfficiency, setOswaldEfficiency] = useState("0.8");
+  const [zeroLiftDragCoefficient, setZeroLiftDragCoefficient] = useState("0.025");
+  const [airDensity, setAirDensity] = useState(isImperial ? formatInputValue(1.225 * KG_M3_TO_SLUG_FT3) : "1.225");
+  const [densityUnit, setDensityUnit] = useState<DensityUnit>(isImperial ? "slug/ft3" : "kg/m3");
+  const [trueAirspeed, setTrueAirspeed] = useState(isImperial ? formatInputValue(45 * MPS_TO_KT) : "45");
+  const [speedUnit, setSpeedUnit] = useState<SpeedUnit>(isImperial ? "kt" : "m/s");
 
-        <div className="border-border bg-card mx-auto max-w-4xl rounded-lg border p-6 text-left shadow-lg">
-          <h3 className="text-foreground mb-4 flex items-center gap-2 text-xl font-semibold">
-            <FaCalculator className="text-primary" />
-            Planned Features
-          </h3>
+  const { optimum, speedPoint, curve, error } = calculatePerformanceState({
+    weight,
+    weightUnit,
+    wingArea,
+    areaUnit,
+    aspectRatio,
+    oswaldEfficiency,
+    zeroLiftDragCoefficient,
+    airDensity,
+    densityUnit,
+    trueAirspeed,
+    speedUnit,
+  });
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <h4 className="text-foreground mb-3 font-semibold">Lift-to-Drag Optimization</h4>
-              <ul className="text-muted-foreground space-y-1 text-sm">
-                <li>• Maximum L/D ratio calculation</li>
-                <li>• Optimal angle of attack</li>
-                <li>• Speed for maximum L/D</li>
-                <li>• Altitude effects on L/D</li>
-                <li>• Drag polar analysis</li>
-              </ul>
-            </div>
+  return (
+    <ToolPage toolKey="aircraft-performance-basics">
+      <ToolConsole>
+        <FieldGroup>
+          <ToolQuantityField
+            id="weight"
+            label="Weight"
+            value={weight}
+            onChange={(event) => setWeight(event.target.value)}
+            unit={weightUnit}
+            units={forceUnitOptions}
+            onUnitChange={(unit) => setWeightUnit(unit as ForceUnit)}
+          />
+          <ToolQuantityField
+            id="wing-area"
+            label="Wing area"
+            value={wingArea}
+            onChange={(event) => setWingArea(event.target.value)}
+            unit={areaUnit}
+            units={areaUnitOptions}
+            onUnitChange={(unit) => setAreaUnit(unit as AreaUnit)}
+          />
+          <ToolNumberField
+            id="aspect-ratio"
+            label="Aspect ratio"
+            step="0.01"
+            value={aspectRatio}
+            onChange={(event) => setAspectRatio(event.target.value)}
+          />
+          <ToolNumberField
+            id="oswald"
+            label="Oswald efficiency"
+            step="0.01"
+            value={oswaldEfficiency}
+            onChange={(event) => setOswaldEfficiency(event.target.value)}
+          />
+          <ToolNumberField
+            id="cd0"
+            label="Zero-lift drag coefficient"
+            step="0.001"
+            value={zeroLiftDragCoefficient}
+            onChange={(event) => setZeroLiftDragCoefficient(event.target.value)}
+          />
+          <ToolQuantityField
+            id="density"
+            label="Air density"
+            step="0.001"
+            value={airDensity}
+            onChange={(event) => setAirDensity(event.target.value)}
+            unit={densityUnit}
+            units={densityUnitOptions}
+            onUnitChange={(unit) => setDensityUnit(unit as DensityUnit)}
+          />
+          <ToolQuantityField
+            id="airspeed"
+            label="Selected true airspeed"
+            value={trueAirspeed}
+            onChange={(event) => setTrueAirspeed(event.target.value)}
+            unit={speedUnit}
+            units={speedUnitOptions}
+            onUnitChange={(unit) => setSpeedUnit(unit as SpeedUnit)}
+          />
+        </FieldGroup>
 
-            <div>
-              <h4 className="text-foreground mb-3 font-semibold">Optimal Velocities</h4>
-              <ul className="text-muted-foreground space-y-1 text-sm">
-                <li>• Velocity for maximum range</li>
-                <li>• Velocity for maximum endurance</li>
-                <li>• Velocity for minimum power</li>
-                <li>• Velocity for minimum drag</li>
-                <li>• Performance velocity comparison</li>
-              </ul>
-            </div>
+        <ToolError message={error} />
 
-            <div>
-              <h4 className="text-foreground mb-3 font-semibold">Drag Analysis</h4>
-              <ul className="text-muted-foreground space-y-1 text-sm">
-                <li>• Parasite drag coefficient</li>
-                <li>• Induced drag coefficient</li>
-                <li>• Oswald efficiency factor</li>
-                <li>• Aspect ratio effects</li>
-                <li>• Drag breakdown visualization</li>
-              </ul>
-            </div>
+        {optimum && speedPoint && (
+          <>
+            <Separator className="my-6" />
+            <ToolMetrics>
+              <ToolMetric
+                label="Maximum L/D"
+                value={optimum.maximumLiftToDragRatio.toFixed(2)}
+                detail={`CL ${optimum.optimumLiftCoefficient.toFixed(3)}`}
+                icon={Plane}
+              />
+              <ToolMetric
+                label="Minimum drag"
+                value={`${optimum.minimumDragSpeedMps.toFixed(1)} m/s`}
+                detail={`${optimum.dragAtMinimumDragN.toFixed(0)} N drag`}
+                icon={TrendingDown}
+              />
+              <ToolMetric
+                label="Selected L/D"
+                value={speedPoint.liftToDragRatio.toFixed(2)}
+                detail={`CD ${speedPoint.dragCoefficient.toFixed(4)}`}
+                icon={Gauge}
+              />
+              <ToolMetric
+                label="Power required"
+                value={`${(speedPoint.powerRequiredW / 1000).toFixed(1)} kW`}
+                detail={`${speedPoint.dragN.toFixed(0)} N drag`}
+                icon={Zap}
+              />
+            </ToolMetrics>
+          </>
+        )}
+      </ToolConsole>
 
-            <div>
-              <h4 className="text-foreground mb-3 font-semibold">Power Analysis</h4>
-              <ul className="text-muted-foreground space-y-1 text-sm">
-                <li>• Power required curves</li>
-                <li>• Power available analysis</li>
-                <li>• Power margin calculations</li>
-                <li>• Specific power analysis</li>
-                <li>• Performance optimization</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        <div className="text-muted-foreground mt-8 text-sm">
-          <p>This tool provides fundamental aircraft performance analysis</p>
-          <p>for aerospace engineers, pilots, and aviation students.</p>
-        </div>
-      </div>
-
-      {/* Open Source Card */}
-      <OpenSourceCard />
-    </div>
+      <ToolOutput aria-label="aircraft-performance-basics result">
+        {optimum && speedPoint && curve ? (
+          <ToolVisual
+            title="Drag and power across airspeed"
+            label={`${speedPoint.trueAirspeedMps.toFixed(1)} m/s selected`}
+            description="The parabolic drag polar reveals minimum drag, maximum lift-to-drag ratio, and the power required at the selected speed."
+          >
+            <AircraftPerformanceVisualization optimum={optimum} speedPoint={speedPoint} curve={curve} />
+          </ToolVisual>
+        ) : (
+          <ToolEmpty>Correct the inputs to restore the performance curves.</ToolEmpty>
+        )}
+      </ToolOutput>
+    </ToolPage>
   );
 }

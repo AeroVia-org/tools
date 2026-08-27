@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { getToolPageMetadata } from "../../components/tool-metadata";
 
-export const metadata: Metadata = {
-  title: "AeroVia - Isentropic Flow Calculator",
-  description: "Calculate pressure, temperature, and density ratios across an isentropic flow",
-};
+export const metadata = getToolPageMetadata("isentropic-flow");
 
-export default function IsentropicFlowLayout({ children }: { children: React.ReactNode }) {
+export default function ToolLayout({ children }: { children: ReactNode }) {
   return children;
 }

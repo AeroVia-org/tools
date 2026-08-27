@@ -1,6 +1,6 @@
 # AeroVia Tools
 
-An open-source collection of aerospace engineering calculators and visualization tools designed to make aerospace education and research more accessible. This repository contains the tools platform of the AeroVia ecosystem, which remains synchronized with the main AeroVia monorepo (which is closed-source for security reasons).
+An open-source collection of aerospace engineering calculators and visualization tools designed to make aerospace education and research more accessible. This repository is the public mirror of the tools platform in AeroVia's main monorepo.
 
 ## 🎯 Mission
 
@@ -73,23 +73,21 @@ bun run dev
 ## 🏗️ Project Structure
 
 ```
-├── app/
-│   ├── (tools)/             # Tool folders
-│   │   ├── mach-calculator/
-│   │   │   ├── page.tsx     # Main tool page
-│   │   │   ├── logic.ts     # Calculation logic
-│   │   │   ├── logic.test.ts # Unit tests
-│   │   │   ├── theory.tsx   # Explanation of underlying theory
-│   │   │   └── visualization.tsx # Interactive visualization
-│   │   └── ...
-│   ├── components/          # Shared components
-│   ├── page.tsx             # Home page showing list of tools
-│   ├── tools.ts             # Tool registry and metadata
-│   └── tools.test.ts        # Tool registry tests
-├── packages/                # Shared UI components (shadcn/ui)
-│   └── ui/
-│       └── components/ui/   # Individual component files
-└── lib/                     # Utility functions
+├── app/tools/
+│   ├── (tools)/                  # Tool route folders
+│   │   └── mach-number/
+│   │       ├── page.tsx          # Main tool interface
+│   │       ├── layout.tsx        # Route metadata
+│   │       ├── theory.md         # Equations, assumptions, and references
+│   │       └── visualization.tsx # Interactive engineering visual
+│   ├── components/               # Shared tool composition
+│   ├── tool-operations.test.ts   # Numerical and manifest verification
+│   └── tools.ts                  # Web icons over the shared catalog
+├── packages/backend/tools/
+│   ├── catalog.ts                # Canonical tool metadata
+│   ├── logic/                    # Framework-independent calculations
+│   └── operations.ts             # Callable tool registry
+└── packages/ui/src/              # Shared tool-facing UI primitives
 ```
 
 ## Shadcn/ui
@@ -107,11 +105,11 @@ import { Input } from "@packages/ui/components/ui/input";
 import { Button } from "./components/ui/button";
 ```
 
-This mapping is configured in `tsconfig.json` to point `@packages/ui` to the root directory. This setup ensures compatibility with the main AeroVia monorepo, where `@packages/ui` maps to a shared UI package.
+This mapping is configured in `tsconfig.json` to point at the mirrored shared UI package, matching imports in the main AeroVia monorepo.
 
 ## 🧪 Testing Philosophy
 
-We use **Vitest** for comprehensive unit testing of our calculation logic. Every tool includes a `logic.test.ts` file that validates our implementations against trusted reference values from textbooks, standards, and academic sources.
+We use **Vitest** for numerical verification of the shared calculation logic. `app/tools/tool-operations.test.ts` checks callable manifests, error paths, JSON-safe results, and trusted reference cases across the catalog.
 
 This approach ensures our tools provide accurate, reliable results that users can trust for educational and research purposes.
 
@@ -121,34 +119,35 @@ We welcome contributions from the aerospace community! Here's how to add a new t
 
 ### Adding a New Tool
 
-1. **Add tool metadata** to `app/tools.ts`:
+1. **Add tool metadata** to `packages/backend/tools/catalog.ts`:
 
    ```typescript
    {
-     type: "active",
+     isVisible: true,
      key: "your-tool-key",
      title: "Your Tool Name",
-     icon: FaYourIcon,
      description: "Brief description of what the tool does",
      category: "Your Category",
      authors: ["your-author-id"],
    }
    ```
 
-2. **Create tool folder** at `app/(tools)/your-tool-key/`
+2. **Create the route folder** at `app/tools/(tools)/your-tool-key/`.
 
 3. **Implement required files**:
    - `page.tsx` - Main tool interface and user interaction
-   - `logic.ts` - Core calculation functions with proper TypeScript types
-   - `logic.test.ts` - Comprehensive unit tests using Vitest
-   - `theory.tsx` - Educational content explaining the underlying physics/math
+   - `layout.tsx` - Route metadata
+   - `theory.md` - Educational content, equations, assumptions, and sources
    - `visualization.tsx` - Interactive charts and visualizations (optional)
 
-4. **Follow our standards**:
+4. **Add shared deterministic logic** in `packages/backend/tools/logic/your-tool-key.ts`, export its manifest through the
+   catalog, and add trusted numerical cases to `app/tools/tool-operations.test.ts`.
+
+5. **Follow our standards**:
    - Use semantic color classes from our design system
    - Include comprehensive error handling and input validation
-   - Add detailed comments for complex calculations
-   - Ensure all functions are properly typed (no `any` types)
+   - Keep calculation logic framework-independent and JSON-safe
+   - Ensure all functions are properly typed
    - Test against known reference values from trusted sources
 
 ### Development Guidelines

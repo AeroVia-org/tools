@@ -1,231 +1,204 @@
 "use client";
 
-// TODO: Add comprehensive math equation explanations in the Theory section
-// All mathematical formulas and conversion factors used in this tool must be clearly
-// explained with proper derivations so users understand the underlying calculations.
-
+import { ArrowLeftRight, ArrowRight, Check, Copy } from "lucide-react";
 import { useState } from "react";
-import { FaExchangeAlt, FaArrowRight, FaCopy, FaCheck } from "react-icons/fa";
-import { convertUnit, allCategories, UnitCategory } from "./logic";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@packages/ui/components/ui/select";
-import { Input } from "@packages/ui/components/ui/input";
-import { Label } from "@packages/ui/components/ui/label";
-import ToolTitle from "../../components/ToolTitle";
-import OpenSourceCard from "../../components/OpenSourceCard";
 
-type ResultValue = number | null;
+import { allCategories, convertUnit, type UnitCategory } from "@packages/backend/tools/logic/unit-converter";
+import { Button } from "@packages/ui/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@packages/ui/components/ui/field";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@packages/ui/components/ui/input-group";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@packages/ui/components/ui/select";
+
+import { ToolError, ToolPage, ToolWide } from "../../components/tool-page";
+
+const categories = Object.keys(allCategories) as UnitCategory[];
 
 export default function UnitConverterPage() {
-  // Input state
-  const [inputValue, setInputValue] = useState<string>("");
-  const [selectedCategory, setSelectedCategory] = useState<UnitCategory>(Object.keys(allCategories)[0] as UnitCategory);
-  // Calculate currentUnits directly from selectedCategory
+  const [inputValue, setInputValue] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<UnitCategory>(categories[0]);
+  const initialUnits = allCategories[selectedCategory];
+  const [fromUnit, setFromUnit] = useState(initialUnits[0] ?? "");
+  const [toUnit, setToUnit] = useState(initialUnits[1] ?? initialUnits[0] ?? "");
+  const [isCopied, setIsCopied] = useState(false);
   const currentUnits = allCategories[selectedCategory];
 
-  // Initialize fromUnit and toUnit based on the initial category's units
-  const initialUnits = allCategories[selectedCategory];
-  const initialFromUnit = initialUnits[0] || "";
-  const initialToUnit = initialUnits[1] || initialFromUnit;
+  const { result, error }: { result: number | null; error: string | null } = (() => {
+    if (inputValue.trim() === "") return { result: null, error: null };
 
-  const [fromUnit, setFromUnit] = useState<string>(initialFromUnit);
-  const [toUnit, setToUnit] = useState<string>(initialToUnit);
+    const value = Number.parseFloat(inputValue);
+    if (!Number.isFinite(value)) return { result: null, error: "Enter a valid number." };
+    if (fromUnit === toUnit) return { result: value, error: null };
 
-  // Results derived (computed below)
-
-  // UI state
-  const [isCopied, setIsCopied] = useState(false);
-
-  // Derived conversion from current inputs and units (no effect-driven state)
-  const { computedResult, computedError }: { computedResult: ResultValue; computedError: string | null } = (() => {
-    const valueNum = parseFloat(inputValue);
-    if (inputValue.trim() === "") {
-      return { computedResult: null, computedError: null };
-    }
-    if (isNaN(valueNum)) {
-      return { computedResult: null, computedError: "Invalid number" };
-    }
-    if (fromUnit === toUnit) {
-      return { computedResult: valueNum, computedError: null };
-    }
     try {
-      const convertedValue = convertUnit(valueNum, fromUnit, toUnit, selectedCategory);
-      return { computedResult: convertedValue, computedError: null };
-    } catch (err) {
-      if (err instanceof Error) {
-        return { computedResult: null, computedError: err.message };
-      }
-      return { computedResult: null, computedError: "Conversion error" };
+      return { result: convertUnit(value, fromUnit, toUnit, selectedCategory), error: null };
+    } catch (caughtError) {
+      return {
+        result: null,
+        error: caughtError instanceof Error ? caughtError.message : "The conversion failed.",
+      };
     }
   })();
 
-  // Handlers
-  const handleSwapUnits = () => {
-    const currentFrom = fromUnit;
-    const currentTo = toUnit;
-    setFromUnit(currentTo);
-    setToUnit(currentFrom);
+  const formattedResult =
+    result === null ? "" : Number.isInteger(result) ? result.toString() : Number(result.toFixed(6)).toString();
+
+  const changeCategory = (category: UnitCategory) => {
+    const units = allCategories[category];
+    setSelectedCategory(category);
+    setFromUnit(units[0] ?? "");
+    setToUnit(units[1] ?? units[0] ?? "");
+    setInputValue("");
   };
 
-  const handleCopyResult = async () => {
-    if (computedResult === null || computedError) return;
-
-    try {
-      await navigator.clipboard.writeText(formattedResult());
-      setIsCopied(true);
-      setTimeout(() => setIsCopied(false), 1500);
-    } catch (err) {
-      console.error("Failed to copy text: ", err);
-    }
+  const copyResult = () => {
+    if (!formattedResult || error) return;
+    void navigator.clipboard
+      .writeText(formattedResult)
+      .then(() => {
+        setIsCopied(true);
+        window.setTimeout(() => setIsCopied(false), 1500);
+      })
+      .catch(() => setIsCopied(false));
   };
 
-  // Formats the result to 6 decimal places
-  const formattedResult = () => {
-    if (computedResult === null) return "";
-    return Number.isInteger(computedResult) ? computedResult.toString() : computedResult.toFixed(6);
-  };
+  const unitItems = currentUnits.map((unit) => ({ value: unit, label: unit }));
+  const categoryItems = categories.map((category) => ({ value: category, label: category }));
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Title */}
-      <ToolTitle toolKey="unit-converter" />
+    <ToolPage toolKey="unit-converter">
+      <ToolWide>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="unit-category">Category</FieldLabel>
+            <Select
+              items={categoryItems}
+              value={selectedCategory}
+              onValueChange={(value) => value !== null && changeCategory(value as UnitCategory)}
+            >
+              <SelectTrigger id="unit-category" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {categories.map((category) => (
+                    <SelectItem key={category} value={category}>
+                      {category}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
 
-      <div className="border-border bg-card rounded-lg border p-6 shadow-lg">
-        <p className="text-muted-foreground mb-6">
-          Select a category and units to convert between common aerospace measurements.
-        </p>
-
-        {/* Layout: Category/Units row, then Value/Result row */}
-        <div className="space-y-6">
-          {/* Row 1: Category, From, To */}
-          <div className="flex items-end gap-4">
-            {/* Category Selection */}
-            <div className="flex-1">
-              <Label htmlFor="category-select" className="mb-1">
-                Category
-              </Label>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-3">
+            <Field>
+              <FieldLabel htmlFor="from-unit">From</FieldLabel>
               <Select
-                value={selectedCategory}
-                onValueChange={(value) => {
-                  const v = value as UnitCategory;
-                  setSelectedCategory(v);
-                  const units = allCategories[v];
-                  const firstUnit = units[0] || "";
-                  const secondUnit = units[1] || firstUnit;
-                  setFromUnit(firstUnit);
-                  setToUnit(secondUnit);
-                  setInputValue("");
-                }}
+                items={unitItems}
+                value={fromUnit}
+                onValueChange={(value) => value !== null && setFromUnit(value)}
               >
-                <SelectTrigger className="mt-1 w-full">
+                <SelectTrigger id="from-unit" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.keys(allCategories).map((cat) => (
-                    <SelectItem key={cat} value={cat}>
-                      {cat}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    {currentUnits.map((unit) => (
+                      <SelectItem key={unit} value={unit}>
+                        {unit}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
-            </div>
-            {/* From Unit */}
-            <div className="flex-1">
-              <Label htmlFor="from-unit">From</Label>
-              <Select value={fromUnit} onValueChange={setFromUnit}>
-                <SelectTrigger className="mt-1 w-full">
+            </Field>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              title="Swap units"
+              aria-label="Swap units"
+              disabled={fromUnit === toUnit || !fromUnit || !toUnit}
+              onClick={() => {
+                setFromUnit(toUnit);
+                setToUnit(fromUnit);
+              }}
+            >
+              <ArrowLeftRight />
+            </Button>
+
+            <Field>
+              <FieldLabel htmlFor="to-unit">To</FieldLabel>
+              <Select items={unitItems} value={toUnit} onValueChange={(value) => value !== null && setToUnit(value)}>
+                <SelectTrigger id="to-unit" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {currentUnits.map((unit) => (
-                    <SelectItem key={unit} value={unit}>
-                      {unit}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    {currentUnits.map((unit) => (
+                      <SelectItem key={unit} value={unit}>
+                        {unit}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
-            </div>
-            {/* Swap Button */}
-            <div className="flex-shrink-0">
-              <button
-                onClick={handleSwapUnits}
-                title="Swap units"
-                disabled={fromUnit === toUnit || !fromUnit || !toUnit}
-                className="text-muted-foreground hover:bg-accent hover:text-accent-foreground focus:ring-primary focus:ring-offset-background rounded-md p-2 transition focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <FaExchangeAlt className="h-5 w-5" />
-                <span className="sr-only">Swap units</span>
-              </button>
-            </div>
-            {/* To Unit */}
-            <div className="flex-1">
-              <Label htmlFor="to-unit">To</Label>
-              <Select value={toUnit} onValueChange={setToUnit}>
-                <SelectTrigger className="mt-1 w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {currentUnits.map((unit) => (
-                    <SelectItem key={unit} value={unit}>
-                      {unit}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            </Field>
           </div>
 
-          {/* Row 2: Value -> Result */}
-          <div className="flex items-end gap-4">
-            {/* Input Value */}
-            <div className="flex-1">
-              <Label htmlFor="input-value">Value</Label>
-              <Input
-                type="number"
-                id="input-value"
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                placeholder="Enter value"
-                className="mt-1 block w-full"
-              />
-            </div>
-            {/* Arrow Icon */}
-            <div className="flex flex-shrink-0 items-center py-2">
-              <FaArrowRight className="text-muted-foreground h-5 w-5" />
-            </div>
-            {/* Result Display */}
-            <div className="flex-1">
-              <Label htmlFor="result-value">Result</Label>
-              <div className="border-border bg-card mt-1 flex items-center justify-between rounded-md border px-3 py-2 shadow-sm">
-                <span id="result-value" className="flex-grow sm:text-sm" aria-live="polite">
-                  {/* Error and result */}
-                  {computedError && !computedResult ? "---" : formattedResult() || "---"}
-                </span>
-                {/* Copy Button */}
-                <button
-                  onClick={handleCopyResult}
-                  title={isCopied ? "Copied!" : "Copy result"}
-                  disabled={computedResult === null || !!computedError}
-                  className="text-muted-foreground hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground ml-2 flex-shrink-0 cursor-pointer rounded p-1 transition focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                  aria-label={isCopied ? "Result copied to clipboard" : "Copy result to clipboard"}
-                  aria-disabled={computedResult === null || !!computedError}
+          <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+            <Field>
+              <FieldLabel htmlFor="input-value">Value</FieldLabel>
+              <InputGroup>
+                <InputGroupInput
+                  id="input-value"
+                  type="number"
+                  step="any"
+                  placeholder="Enter value"
+                  value={inputValue}
+                  onChange={(event) => setInputValue(event.target.value)}
+                />
+              </InputGroup>
+            </Field>
+
+            <ArrowRight className="text-muted-foreground mx-auto hidden sm:block" aria-hidden="true" />
+
+            <Field>
+              <FieldLabel htmlFor="result-value">Result</FieldLabel>
+              <InputGroup>
+                <output
+                  id="result-value"
+                  className="min-w-0 flex-1 truncate px-2.5 text-sm tabular-nums"
+                  aria-live="polite"
                 >
-                  {isCopied ? <FaCheck className="text-success h-4 w-4" /> : <FaCopy className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
+                  {formattedResult || "—"}
+                </output>
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    title={isCopied ? "Copied" : "Copy result"}
+                    aria-label={isCopied ? "Result copied" : "Copy result"}
+                    disabled={!formattedResult || !!error}
+                    onClick={copyResult}
+                  >
+                    {isCopied ? <Check className="text-success" /> : <Copy />}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+            </Field>
           </div>
-        </div>
+        </FieldGroup>
 
-        {/* Error Display */}
-        {computedError && (
-          <div className="bg-destructive/10 mt-4 rounded-md p-3">
-            <p className="text-destructive text-xs font-medium">{computedError}</p>
-          </div>
-        )}
-      </div>
-
-      {/* Open Source Card */}
-      <OpenSourceCard />
-    </div>
+        <ToolError message={error} className="mt-4" />
+      </ToolWide>
+    </ToolPage>
   );
 }

@@ -1,7 +1,5 @@
 "use client";
 
-import { FaGasPump, FaBox } from "react-icons/fa";
-
 interface MassFractionVisualizationProps {
   initialMass: number; // In the selected unit (kg or lb)
   propellantMass: number; // In the selected unit
@@ -33,36 +31,34 @@ const MassFractionVisualization = ({
   // Prevent rendering if data is invalid (e.g., initialMass is 0)
   if (initialMass <= 0 || isNaN(propellantPercent) || isNaN(structuralPercent)) {
     return (
-      <div className="border-border bg-muted flex h-48 items-center justify-center rounded-lg border">
+      <div className="bg-background flex h-48 items-center justify-center rounded-md">
         <p className="text-muted-foreground">Enter valid mass values to see visualization.</p>
       </div>
     );
   }
 
   return (
-    <div className="border-border bg-card rounded-lg border p-4 shadow">
-      <h3 className="text-foreground mb-4 text-center text-lg font-semibold">Mass Breakdown</h3>
-
+    <div className="grid gap-4">
       {/* Stacked Bar */}
-      <div className="bg-muted relative mb-2 h-8 w-full overflow-hidden rounded">
+      <div className="bg-background relative h-12 w-full overflow-hidden rounded-md">
         {/* Propellant Mass Section */}
         <div
-          className="absolute top-0 left-0 flex h-full items-center justify-center bg-gradient-to-r from-green-400 to-green-600 transition-all duration-500 ease-out"
+          className="bg-primary absolute top-0 left-0 flex h-full items-center justify-center transition-all duration-500 ease-out"
           style={{ width: `${propellantPercent}%` }}
         >
-          {propellantPercent > 10 && <span className="text-xs font-medium text-white">Propellant</span>}
+          {propellantPercent > 10 && <span className="text-primary-foreground text-xs font-medium">Propellant</span>}
         </div>
         {/* Structural Mass Section */}
         <div
-          className="absolute top-0 right-0 flex h-full items-center justify-center bg-gradient-to-l from-gray-400 to-gray-600 transition-all duration-500 ease-out"
+          className="bg-secondary absolute top-0 right-0 flex h-full items-center justify-center transition-all duration-500 ease-out"
           style={{ width: `${structuralPercent}%` }}
         >
-          {structuralPercent > 10 && <span className="text-xs font-medium text-white">Structure</span>}
+          {structuralPercent > 10 && <span className="text-secondary-foreground text-xs font-medium">Dry mass</span>}
         </div>
       </div>
 
       {/* Percentage Labels */}
-      <div className="relative mb-4 h-6 w-full">
+      <div className="relative h-6 w-full">
         {/* Propellant Percentage */}
         <div
           className="text-muted-foreground absolute top-0 text-center text-sm"
@@ -88,26 +84,26 @@ const MassFractionVisualization = ({
       </div>
 
       {/* Legend and Details */}
-      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* Propellant Details */}
-        <div className="border-border bg-muted flex items-start gap-3 rounded-md border p-3">
-          <FaGasPump className="mt-0.5 h-5 w-5 shrink-0 text-green-600" />
-          <div>
-            <div className="text-muted-foreground text-sm">Propellant Mass</div>
-            <div className="text-foreground text-lg font-semibold">
-              {formatDisplayNumber(propellantMass)} {massUnit}
-            </div>
+        <div>
+          <div className="text-muted-foreground text-sm">
+            <span className="bg-primary mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" />
+            Propellant mass
+          </div>
+          <div className="text-foreground mt-1 text-lg font-semibold">
+            {formatDisplayNumber(propellantMass)} {massUnit}
           </div>
         </div>
 
         {/* Structural Details */}
-        <div className="border-border bg-muted flex items-start gap-3 rounded-md border p-3">
-          <FaBox className="mt-0.5 h-5 w-5 shrink-0 text-orange-600" />
-          <div>
-            <div className="text-muted-foreground text-sm">Structural Mass (Dry)</div>
-            <div className="text-foreground text-lg font-semibold">
-              {formatDisplayNumber(structuralMass)} {massUnit}
-            </div>
+        <div>
+          <div className="text-muted-foreground text-sm">
+            <span className="bg-secondary mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" />
+            Dry mass
+          </div>
+          <div className="text-foreground mt-1 text-lg font-semibold">
+            {formatDisplayNumber(structuralMass)} {massUnit}
           </div>
         </div>
       </div>

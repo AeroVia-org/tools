@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@packages/ui/components/ui/card";
 import { Badge } from "@packages/ui/components/ui/badge";
+import { Field, FieldLabel } from "@packages/ui/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@packages/ui/components/ui/select";
-import ToolTitle from "../../components/ToolTitle";
-import OpenSourceCard from "../../components/OpenSourceCard";
 import Script from "next/script";
+import { ToolPage, ToolWide } from "../../components/tool-page";
 
 const API_KEY = "c2f88fc251d4459699e9e1f526ac3e8b";
 
@@ -140,23 +139,18 @@ export default function DesmosScientificCalculatorPage() {
     selectedCategory === "All" ? FORMULAS : FORMULAS.filter((f) => f.category === selectedCategory);
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-      {/* Title */}
-      <ToolTitle toolKey="scientific-calculator" />
+    <ToolPage toolKey="scientific-calculator">
+      <ToolWide className="overflow-hidden p-0">
+        <Calculator />
+      </ToolWide>
 
-      {/* Calculator */}
-      <Calculator />
-
-      {/* Constants Card */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Aerospace Constants</CardTitle>
-          <CardDescription>Common physical constants for aerospace calculations</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <ToolWide>
+        <h2 className="text-foreground text-base font-semibold">Aerospace constants</h2>
+        <p className="text-muted-foreground mt-1 text-sm">Common physical constants for aerospace calculations.</p>
+        <div className="mt-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {aerospaceConstants.map((constant, index) => (
-              <div key={index} className="bg-muted/50 rounded-lg p-3">
+            {aerospaceConstants.map((constant) => (
+              <div key={constant.name} className="bg-muted/50 rounded-lg p-3">
                 <div className="mb-1 flex items-center justify-between">
                   <span className="text-sm font-medium">{constant.name}</span>
                   <Badge variant="outline" className="text-xs">
@@ -167,39 +161,39 @@ export default function DesmosScientificCalculatorPage() {
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </ToolWide>
 
-      {/* Common Formulas Card */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-            <div>
-              <CardTitle>Common Formulas</CardTitle>
-              <CardDescription>
-                A categorized list of frequently used engineering and aerospace formulas
-              </CardDescription>
-            </div>
-            <div className="md:min-w-[220px]">
-              <Select value={selectedCategory} onValueChange={(v) => setSelectedCategory(v)}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select a category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+      <ToolWide>
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h2 className="text-foreground text-base font-semibold">Common formulas</h2>
+            <p className="text-muted-foreground mt-1 text-sm">
+              A categorized list of frequently used engineering and aerospace formulas.
+            </p>
           </div>
-        </CardHeader>
-        <CardContent>
+          <Field className="md:min-w-[220px]">
+            <FieldLabel htmlFor="calculator-formula-category" className="sr-only">
+              Formula category
+            </FieldLabel>
+            <Select value={selectedCategory} onValueChange={(value) => value !== null && setSelectedCategory(value)}>
+              <SelectTrigger id="calculator-formula-category" className="w-full">
+                <SelectValue placeholder="Select a category" />
+              </SelectTrigger>
+              <SelectContent>
+                {categories.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        </div>
+        <div className="mt-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {filteredFormulas.map((f, idx) => (
-              <div key={`${f.name}-${idx}`} className="bg-muted/50 rounded-lg p-3">
+            {filteredFormulas.map((f) => (
+              <div key={f.name} className="bg-muted/50 rounded-lg p-3">
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <span className="text-sm font-medium">{f.name}</span>
                   <Badge variant="outline" className="text-xs">
@@ -210,11 +204,8 @@ export default function DesmosScientificCalculatorPage() {
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Open Source Card */}
-      <OpenSourceCard />
-    </div>
+        </div>
+      </ToolWide>
+    </ToolPage>
   );
 }
