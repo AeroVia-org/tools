@@ -42,8 +42,8 @@ const UTM_FALSE_NORTHING = 10000000;
 const UTM_MIN_LAT = -80;
 const UTM_MAX_LAT = 84;
 const MGRS_BANDS = "CDEFGHJKLMNPQRSTUVWX";
-const MGRS_COLUMN_SETS = ["ABCDEFGH", "JKLMNPQR", "STUVWXYZ"];
-const MGRS_ROW_SETS = ["ABCDEFGHJKLMNPQRSTUV", "FGHJKLMNPQRSTUVABCDE"];
+const MGRS_COLUMN_SETS = ["ABCDEFGH", "JKLMNPQR", "STUVWXYZ"] as const;
+const MGRS_ROW_SETS = ["ABCDEFGHJKLMNPQRSTUV", "FGHJKLMNPQRSTUVABCDE"] as const;
 
 const degToRad = (deg: number): number => (deg * Math.PI) / 180;
 const radToDeg = (rad: number): number => (rad * 180) / Math.PI;
@@ -101,7 +101,8 @@ const getUtmZone = (latDeg: number, lonDeg: number): number => {
 const getBandForLatitude = (latDeg: number): string => {
   validateUtmLatLon(latDeg, 0);
   const index = Math.min(Math.floor((latDeg + 80) / 8), MGRS_BANDS.length - 1);
-  return MGRS_BANDS[index];
+  // Validated latitude and the upper clamp keep the index within the band string.
+  return MGRS_BANDS[index]!;
 };
 
 const getBandLatitudeRange = (band: string): { min: number; max: number } => {
@@ -291,8 +292,9 @@ export function utmToMgrs(utm: UTM, precision = 5): MGRS {
 
   const lla = utmToLla(utm);
   const band = utm.band ?? getBandForLatitude(lla.latDeg);
-  const columnSet = MGRS_COLUMN_SETS[(utm.zone - 1) % 3];
-  const rowSet = MGRS_ROW_SETS[(utm.zone - 1) % 2];
+  // utmToLla validated an integer zone from 1 to 60.
+  const columnSet = MGRS_COLUMN_SETS[((utm.zone - 1) % 3) as 0 | 1 | 2];
+  const rowSet = MGRS_ROW_SETS[((utm.zone - 1) % 2) as 0 | 1];
   const columnIndex = Math.floor(utm.easting / 100000) - 1;
   const rowIndex = Math.floor(utm.northing / 100000) % 20;
   const columnLetter = columnSet[columnIndex];
@@ -324,7 +326,8 @@ export function mgrsToUtm(mgrsInput: string): UTM {
     throw new Error("MGRS must contain zone, band, 100 km grid letters, and an even number of digits.");
   }
 
-  const [, zoneText, band, columnLetter, rowLetter, digits] = match;
+  // All five capture groups participate in a successful match; digits may be empty.
+  const [, zoneText, band, columnLetter, rowLetter, digits] = match as [string, string, string, string, string, string];
   if (digits.length % 2 !== 0 || digits.length > 10) {
     throw new Error("MGRS numeric precision must use an even number of digits up to 10.");
   }
@@ -334,8 +337,9 @@ export function mgrsToUtm(mgrsInput: string): UTM {
     throw new Error("MGRS zone must be an integer from 1 to 60.");
   }
 
-  const columnSet = MGRS_COLUMN_SETS[(zone - 1) % 3];
-  const rowSet = MGRS_ROW_SETS[(zone - 1) % 2];
+  // The validated positive integer zone bounds both modulo results.
+  const columnSet = MGRS_COLUMN_SETS[((zone - 1) % 3) as 0 | 1 | 2];
+  const rowSet = MGRS_ROW_SETS[((zone - 1) % 2) as 0 | 1];
   const columnIndex = columnSet.indexOf(columnLetter);
   const rowIndex = rowSet.indexOf(rowLetter);
   if (columnIndex === -1 || rowIndex === -1) {

@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { Compass, Wind } from "lucide-react";
 
 import { calculateWindComponents } from "@packages/backend/tools/logic/wind-components";
@@ -27,6 +29,7 @@ const inputs = [
 ];
 
 export default function WindComponentsCalculatorPage() {
+  const units = useToolUnits();
   const { fields, result, error } = useNumericToolForm({
     inputs,
     calculate: (values) =>
@@ -49,13 +52,13 @@ export default function WindComponentsCalculatorPage() {
             <ToolMetrics>
               <ToolMetric
                 label="Headwind component"
-                value={`${format(result.headwindComponentKt)} kt`}
+                value={`${units.format(result.headwindComponentKt, "kt", 2)}`}
                 detail={result.headwindComponentKt < 0 ? "Tailwind" : "Headwind"}
                 icon={Wind}
               />
               <ToolMetric
                 label="Crosswind component"
-                value={`${format(Math.abs(result.crosswindComponentKt))} kt`}
+                value={`${units.format(Math.abs(result.crosswindComponentKt), "kt", 2)}`}
                 detail={result.crosswindDirection}
                 icon={Wind}
               />

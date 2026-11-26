@@ -16,7 +16,7 @@ describe("ISA Atmosphere Logic", () => {
 
     expect(result.altitude).toBe(1000);
     expect(result.temperature).toBeCloseTo(281.65, 2);
-    expect(result.pressure).toBeCloseTo(89874, 0);
+    expect(result.pressure).toBeCloseTo(89876, 0);
     expect(result.density).toBeCloseTo(1.112, 3);
   });
 

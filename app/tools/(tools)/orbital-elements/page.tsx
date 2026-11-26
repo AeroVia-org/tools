@@ -1,5 +1,8 @@
 "use client";
 
+import { ToolCanonicalNumberField } from "../../components/tool-canonical-number-field";
+
+import { useToolUnits } from "../../components/use-tool-units";
 import { ArrowDownToLine, ArrowUpFromLine, CircleDot, Compass, Orbit, Satellite, Timer } from "lucide-react";
 import { useState } from "react";
 
@@ -59,6 +62,7 @@ function calculateElementsState(values: {
 }
 
 export default function OrbitalElementsCalculatorPage() {
+  const displayUnits = useToolUnits();
   const [mu, setMu] = useState("398600");
   const [rx, setRx] = useState("-6045");
   const [ry, setRy] = useState("-3490");
@@ -118,7 +122,11 @@ export default function OrbitalElementsCalculatorPage() {
               <ToolMetric
                 icon={CircleDot}
                 label="Semi-major axis"
-                value={formatNullable(elements.semiMajorAxisKm, "km", 1)}
+                value={
+                  elements.semiMajorAxisKm === null
+                    ? "Not finite"
+                    : displayUnits.format(elements.semiMajorAxisKm, "km", 1)
+                }
                 detail={`Eccentricity ${elements.eccentricity.toFixed(5)}`}
               />
               <ToolMetric
@@ -131,17 +139,21 @@ export default function OrbitalElementsCalculatorPage() {
                 icon={Satellite}
                 label="Spacecraft location"
                 value={`nu ${elements.trueAnomalyDeg.toFixed(2)} deg`}
-                detail={`${elements.radiusKm.toFixed(1)} km at ${elements.speedKms.toFixed(3)} km/s`}
+                detail={`${displayUnits.format(elements.radiusKm, "km", 1)} at ${displayUnits.format(elements.speedKms, "km/s", 3)}`}
               />
               <ToolMetric
                 icon={ArrowDownToLine}
                 label="Periapsis radius"
-                value={`${elements.periapsisRadiusKm.toFixed(1)} km`}
+                value={`${displayUnits.format(elements.periapsisRadiusKm, "km", 1)}`}
               />
               <ToolMetric
                 icon={ArrowUpFromLine}
                 label="Apoapsis radius"
-                value={formatNullable(elements.apoapsisRadiusKm, "km", 1)}
+                value={
+                  elements.apoapsisRadiusKm === null
+                    ? "Not finite"
+                    : displayUnits.format(elements.apoapsisRadiusKm, "km", 1)
+                }
               />
               <ToolMetric icon={Timer} label="Orbital period" value={formatNullable(elements.periodSeconds, "s", 1)} />
             </ToolMetrics>
@@ -172,13 +184,13 @@ function VectorInputs({
       <h2 className="text-foreground mb-4 text-base font-semibold">{title}</h2>
       <div className="grid grid-cols-3 gap-3">
         {(["x", "y", "z"] as const).map((axis, index) => (
-          <ToolNumberField
+          <ToolCanonicalNumberField
             key={axis}
             id={`${prefix}-${axis}`}
             label={axis.toUpperCase()}
-            unit={unit}
+            canonicalUnit={unit}
             value={values[index]}
-            onChange={(event) => setters[index](event.target.value)}
+            onValueChange={setters[index]}
           />
         ))}
       </div>

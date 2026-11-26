@@ -1,14 +1,15 @@
+"use client";
+
+import { useToolUnits } from "../../components/use-tool-units";
 import type { DiffractionResolutionCalculatorResult } from "@packages/backend/tools/logic/diffraction-resolution";
 import { ToolArrowLine, ToolArrowMarker } from "../../components/tool-arrow";
-
-const format = (value: number, digits = 2) =>
-  new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
 
 export default function DiffractionResolutionCalculatorVisualization({
   result,
 }: {
   result: DiffractionResolutionCalculatorResult;
 }) {
+  const units = useToolUnits();
   const sourceAX = 270;
   const sourceBX = 370;
   const sourceY = 168;
@@ -22,7 +23,7 @@ export default function DiffractionResolutionCalculatorVisualization({
         className="aspect-[17/9] h-auto w-full max-w-full min-w-0"
         viewBox="0 0 680 360"
         role="img"
-        aria-label={`Two diffraction-limited point images at the Rayleigh separation of ${format(result.linearResolutionM, 2)} meters`}
+        aria-label={`Two diffraction-limited point images at the Rayleigh separation of ${units.format(result.linearResolutionM, "m", 2)}`}
       >
         <defs>
           <radialGradient id="diffraction-source-a">
@@ -129,7 +130,7 @@ export default function DiffractionResolutionCalculatorVisualization({
           textAnchor="middle"
           className="fill-foreground text-[22px] font-semibold sm:text-[15px]"
         >
-          sᵣ = {format(result.linearResolutionM, 2)} m at {format(result.rangeKm, 0)} km
+          sᵣ = {units.format(result.linearResolutionM, "m", 2)} at {units.format(result.rangeKm, "km", 0)}
         </text>
       </svg>
     </div>

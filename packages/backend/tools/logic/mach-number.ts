@@ -1,10 +1,9 @@
 import { z } from "zod";
-import { calculateIsaFromAltitude } from "./isa-atmosphere";
+import { calculateIsaFromAltitude, R } from "./isa-atmosphere";
 import type { ToolManifest } from "../types";
 
 // Constants
 const GAMMA = 1.4; // Ratio of specific heats for air
-const R = 287.05; // Specific gas constant for air (J/kg·K)
 
 export interface MachCalculatorResult {
   machNumber: number; // Mach number (dimensionless)
@@ -58,12 +57,14 @@ export function calculateMachNumber(airspeedMS: number, altitudeM: number): Mach
   }
 
   // Calculate local temperature
-  const temperature = calculateTemperature(altitudeM);
+  const atmosphere = calculateIsaFromAltitude(altitudeM);
+  const temperature = atmosphere.temperature;
   const temperatureC = temperature - 273.15;
   const temperatureF = (temperatureC * 9) / 5 + 32;
 
   // Calculate speed of sound
-  const speedOfSound = calculateSpeedOfSound(temperature);
+  // 1976 lower-atmosphere sound-speed convention, including M correction at 80–86 km.
+  const speedOfSound = Math.sqrt(GAMMA * atmosphere.specificGasConstant * temperature);
 
   // Calculate Mach number
   const machNumber = airspeedMS / speedOfSound;
@@ -119,12 +120,14 @@ export function calculateAirspeed(machNumber: number, altitudeM: number): MachCa
   }
 
   // Calculate local temperature
-  const temperature = calculateTemperature(altitudeM);
+  const atmosphere = calculateIsaFromAltitude(altitudeM);
+  const temperature = atmosphere.temperature;
   const temperatureC = temperature - 273.15;
   const temperatureF = (temperatureC * 9) / 5 + 32;
 
   // Calculate speed of sound
-  const speedOfSound = calculateSpeedOfSound(temperature);
+  // 1976 lower-atmosphere sound-speed convention, including M correction at 80–86 km.
+  const speedOfSound = Math.sqrt(GAMMA * atmosphere.specificGasConstant * temperature);
 
   // Calculate true airspeed
   const airspeedMS = machNumber * speedOfSound;
@@ -173,13 +176,15 @@ export const machCalculatorTools: ToolManifest = {
   operations: [
     {
       operation: "calculateMachNumber",
-      description: "Compute Mach number from airspeed and altitude.",
+      description:
+        "Compute Mach number from airspeed and geometric altitude (0–86 km lower reference only; ideal diatomic gamma 1.4).",
       inputSchema: z.object({ airspeedMS: z.number().min(0), altitudeM: z.number().min(0).max(86000) }),
       execute: (input) => calculateMachNumber(input.airspeedMS, input.altitudeM),
     },
     {
       operation: "calculateAirspeed",
-      description: "Compute airspeed from Mach number and altitude.",
+      description:
+        "Compute airspeed from Mach number and geometric altitude (0–86 km lower reference only; ideal diatomic gamma 1.4).",
       inputSchema: z.object({ machNumber: z.number().min(0), altitudeM: z.number().min(0).max(86000) }),
       execute: (input) => calculateAirspeed(input.machNumber, input.altitudeM),
     },

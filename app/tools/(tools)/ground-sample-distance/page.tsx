@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+import { ToolCanonicalNumberField } from "../../components/tool-canonical-number-field";
 import { Camera, Expand, Image } from "lucide-react";
 import { useState } from "react";
 
@@ -47,6 +49,7 @@ function calculateGsdState(values: {
 }
 
 export default function GroundSampleDistanceCalculatorPage() {
+  const displayUnits = useToolUnits();
   const [altitudeM, setAltitudeM] = useState("120");
   const [focalLengthMm, setFocalLengthMm] = useState("24");
   const [pixelPitchMicrometers, setPixelPitchMicrometers] = useState("2.4");
@@ -63,14 +66,14 @@ export default function GroundSampleDistanceCalculatorPage() {
     <ToolPage toolKey="ground-sample-distance">
       <ToolConsole>
         <FieldGroup>
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="altitude"
             label="Altitude AGL"
-            unit="m"
+            canonicalUnit="m"
             min="0.001"
             step="1"
             value={altitudeM}
-            onChange={(event) => setAltitudeM(event.target.value)}
+            onValueChange={setAltitudeM}
           />
           <ToolNumberField
             id="focal"
@@ -117,13 +120,13 @@ export default function GroundSampleDistanceCalculatorPage() {
               <ToolMetric
                 icon={Camera}
                 label="GSD"
-                value={`${format(result.gsdCmPerPixel, 2)} cm/px`}
-                detail={`${format(result.gsdMPerPixel, 4)} m/px`}
+                value={displayUnits.format(result.gsdCmPerPixel, "cm/px", 2)}
+                detail={displayUnits.format(result.gsdMPerPixel, "m/px", 4)}
               />
               <ToolMetric
                 icon={Expand}
                 label="Footprint"
-                value={`${format(result.footprintWidthM, 1)} × ${format(result.footprintHeightM, 1)} m`}
+                value={`${displayUnits.format(result.footprintWidthM, "m", 1)} × ${displayUnits.format(result.footprintHeightM, "m", 1)}`}
                 detail={`${format(result.footprintAreaHectares, 3)} hectares`}
               />
               <ToolMetric
@@ -140,7 +143,7 @@ export default function GroundSampleDistanceCalculatorPage() {
         {result ? (
           <ToolVisual
             title="Ground pixel and image footprint"
-            label={`${format(result.gsdCmPerPixel, 2)} cm/px`}
+            label={displayUnits.format(result.gsdCmPerPixel, "cm/px", 2)}
             description="Altitude, focal length, and pixel pitch set the nadir ground sample distance and image footprint."
           >
             <Visualization result={result} />

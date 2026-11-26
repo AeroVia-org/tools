@@ -1,5 +1,9 @@
 "use client";
 
+import { convertToolInput } from "../../components/tool-canonical-number-field";
+
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { Gauge, Plane, TrendingDown, Zap } from "lucide-react";
 import { useState } from "react";
 
@@ -56,7 +60,7 @@ const MPS_TO_KT = 1.9438444924406;
 const KT_TO_MPS = 0.51444444444444;
 
 function formatInputValue(value: number) {
-  return Number.isInteger(value) ? value.toString() : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+  return String(Number(value.toPrecision(12)));
 }
 
 function forceToN(value: number, unit: ForceUnit) {
@@ -129,17 +133,13 @@ function calculatePerformanceState(values: {
 }
 
 export default function AircraftPerformanceBasicsPage() {
-  const { unitSystem, isResolved: isUnitPreferenceResolved } = useToolUnitPreference();
+  const { unitSystem } = useToolUnitPreference();
 
-  return (
-    <AircraftPerformanceWorkspace
-      key={isUnitPreferenceResolved ? unitSystem : "unresolved"}
-      unitSystem={isUnitPreferenceResolved ? unitSystem : "metric"}
-    />
-  );
+  return <AircraftPerformanceWorkspace unitSystem={unitSystem} />;
 }
 
 function AircraftPerformanceWorkspace({ unitSystem }: { unitSystem: "metric" | "imperial" }) {
+  const units = useToolUnits();
   const isImperial = unitSystem === "imperial";
   const [weight, setWeight] = useState(isImperial ? formatInputValue(10000 / LBF_TO_N) : "10000");
   const [weightUnit, setWeightUnit] = useState<ForceUnit>(isImperial ? "lbf" : "N");
@@ -178,7 +178,10 @@ function AircraftPerformanceWorkspace({ unitSystem }: { unitSystem: "metric" | "
             onChange={(event) => setWeight(event.target.value)}
             unit={weightUnit}
             units={forceUnitOptions}
-            onUnitChange={(unit) => setWeightUnit(unit as ForceUnit)}
+            onUnitChange={(unit) => {
+              setWeight(convertToolInput(weight, weightUnit, unit));
+              setWeightUnit(unit as ForceUnit);
+            }}
           />
           <ToolQuantityField
             id="wing-area"
@@ -187,7 +190,10 @@ function AircraftPerformanceWorkspace({ unitSystem }: { unitSystem: "metric" | "
             onChange={(event) => setWingArea(event.target.value)}
             unit={areaUnit}
             units={areaUnitOptions}
-            onUnitChange={(unit) => setAreaUnit(unit as AreaUnit)}
+            onUnitChange={(unit) => {
+              setWingArea(convertToolInput(wingArea, areaUnit, unit));
+              setAreaUnit(unit as AreaUnit);
+            }}
           />
           <ToolNumberField
             id="aspect-ratio"
@@ -218,7 +224,10 @@ function AircraftPerformanceWorkspace({ unitSystem }: { unitSystem: "metric" | "
             onChange={(event) => setAirDensity(event.target.value)}
             unit={densityUnit}
             units={densityUnitOptions}
-            onUnitChange={(unit) => setDensityUnit(unit as DensityUnit)}
+            onUnitChange={(unit) => {
+              setAirDensity(convertToolInput(airDensity, densityUnit, unit));
+              setDensityUnit(unit as DensityUnit);
+            }}
           />
           <ToolQuantityField
             id="airspeed"
@@ -227,7 +236,10 @@ function AircraftPerformanceWorkspace({ unitSystem }: { unitSystem: "metric" | "
             onChange={(event) => setTrueAirspeed(event.target.value)}
             unit={speedUnit}
             units={speedUnitOptions}
-            onUnitChange={(unit) => setSpeedUnit(unit as SpeedUnit)}
+            onUnitChange={(unit) => {
+              setTrueAirspeed(convertToolInput(trueAirspeed, speedUnit, unit));
+              setSpeedUnit(unit as SpeedUnit);
+            }}
           />
         </FieldGroup>
 
@@ -245,8 +257,8 @@ function AircraftPerformanceWorkspace({ unitSystem }: { unitSystem: "metric" | "
               />
               <ToolMetric
                 label="Minimum drag"
-                value={`${optimum.minimumDragSpeedMps.toFixed(1)} m/s`}
-                detail={`${optimum.dragAtMinimumDragN.toFixed(0)} N drag`}
+                value={`${units.format(optimum.minimumDragSpeedMps, "m/s", 1)}`}
+                detail={`${units.format(optimum.dragAtMinimumDragN, "N", 0)} drag`}
                 icon={TrendingDown}
               />
               <ToolMetric
@@ -257,8 +269,8 @@ function AircraftPerformanceWorkspace({ unitSystem }: { unitSystem: "metric" | "
               />
               <ToolMetric
                 label="Power required"
-                value={`${(speedPoint.powerRequiredW / 1000).toFixed(1)} kW`}
-                detail={`${speedPoint.dragN.toFixed(0)} N drag`}
+                value={`${units.format(speedPoint.powerRequiredW / 1000, "kW", 1)}`}
+                detail={`${units.format(speedPoint.dragN, "N", 0)} drag`}
                 icon={Zap}
               />
             </ToolMetrics>
@@ -270,7 +282,7 @@ function AircraftPerformanceWorkspace({ unitSystem }: { unitSystem: "metric" | "
         {optimum && speedPoint && curve ? (
           <ToolVisual
             title="Drag and power across airspeed"
-            label={`${speedPoint.trueAirspeedMps.toFixed(1)} m/s selected`}
+            label={`${units.format(speedPoint.trueAirspeedMps, "m/s", 1)} selected`}
             description="The parabolic drag polar reveals minimum drag, maximum lift-to-drag ratio, and the power required at the selected speed."
           >
             <AircraftPerformanceVisualization optimum={optimum} speedPoint={speedPoint} curve={curve} />

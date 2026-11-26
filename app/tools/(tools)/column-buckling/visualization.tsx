@@ -1,3 +1,4 @@
+import { useToolUnits } from "../../components/use-tool-units";
 import type { ColumnBucklingResult } from "@packages/backend/tools/logic/column-buckling";
 
 const format = (value: number, digits = 2) =>
@@ -7,6 +8,7 @@ const format = (value: number, digits = 2) =>
   }).format(value);
 
 export default function Visualization({ result }: { result: ColumnBucklingResult }) {
+  const displayUnits = useToolUnits();
   const curveAmplitude = Math.min(48, 12 + result.loadRatio * 34);
   const statusLabel =
     result.status === "below-critical"
@@ -21,7 +23,7 @@ export default function Visualization({ result }: { result: ColumnBucklingResult
       <div className="relative min-h-[360px] overflow-hidden">
         <div className="absolute top-4 left-4 z-10">
           <p className="text-foreground text-sm font-semibold">
-            Effective length K L = {format(result.effectiveLengthM, 2)} m
+            Effective length K L = {displayUnits.format(result.effectiveLengthM, "m", 2)}
           </p>
         </div>
 
@@ -80,11 +82,11 @@ export default function Visualization({ result }: { result: ColumnBucklingResult
       <div className="grid gap-4 text-sm sm:grid-cols-4">
         <div>
           <p className="text-muted-foreground">Applied load</p>
-          <p className="text-foreground mt-1 font-semibold">{format(result.axialLoadKn, 1)} kN</p>
+          <p className="text-foreground mt-1 font-semibold">{displayUnits.format(result.axialLoadKn, "kN", 1)}</p>
         </div>
         <div>
           <p className="text-muted-foreground">Critical load</p>
-          <p className="text-foreground mt-1 font-semibold">{format(result.criticalLoadKn, 1)} kN</p>
+          <p className="text-foreground mt-1 font-semibold">{displayUnits.format(result.criticalLoadKn, "kN", 1)}</p>
         </div>
         <div>
           <p className="text-muted-foreground">Effective K</p>

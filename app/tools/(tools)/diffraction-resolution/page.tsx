@@ -1,5 +1,9 @@
 "use client";
 
+import { convertToolInput } from "../../components/tool-canonical-number-field";
+
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { useState } from "react";
 import { CircleDashed, Crosshair, Ruler, Waves } from "lucide-react";
 
@@ -68,6 +72,7 @@ function calculateResult(form: FormState): {
 }
 
 export default function DiffractionResolutionCalculatorPage() {
+  const units = useToolUnits();
   const { unitSystem } = useToolUnitPreference();
   const defaults: FormState = {
     wavelengthNm: "550",
@@ -102,7 +107,13 @@ export default function DiffractionResolutionCalculatorPage() {
             value={form.apertureDiameter}
             onChange={(event) => update("apertureDiameter", event.target.value)}
             unit={form.apertureUnit}
-            onUnitChange={(value) => update("apertureUnit", value)}
+            onUnitChange={(value) =>
+              setEditedForm({
+                ...form,
+                apertureDiameter: convertToolInput(form.apertureDiameter, form.apertureUnit, value),
+                apertureUnit: value,
+              })
+            }
             units={apertureUnits}
           />
 
@@ -112,7 +123,9 @@ export default function DiffractionResolutionCalculatorPage() {
             value={form.range}
             onChange={(event) => update("range", event.target.value)}
             unit={form.rangeUnit}
-            onUnitChange={(value) => update("rangeUnit", value)}
+            onUnitChange={(value) =>
+              setEditedForm({ ...form, range: convertToolInput(form.range, form.rangeUnit, value), rangeUnit: value })
+            }
             units={rangeUnits}
           />
         </FieldGroup>
@@ -130,13 +143,13 @@ export default function DiffractionResolutionCalculatorPage() {
                 icon={Crosshair}
               />
               <ToolMetric
-                label={`Separation at ${format(result.rangeKm, 0)} km`}
-                value={`${format(result.linearResolutionM, 2)} m`}
+                label={`Separation at ${units.format(result.rangeKm, "km", 0)}`}
+                value={`${units.format(result.linearResolutionM, "m", 2)}`}
                 icon={Ruler}
               />
               <ToolMetric
                 label="Airy disk diameter"
-                value={`${format(result.airyDiskDiameterM, 2)} m`}
+                value={`${units.format(result.airyDiskDiameterM, "m", 2)}`}
                 icon={CircleDashed}
               />
               <ToolMetric
@@ -153,7 +166,7 @@ export default function DiffractionResolutionCalculatorPage() {
         {result ? (
           <ToolVisual
             title="Rayleigh criterion at the target plane"
-            label={`${format(result.linearResolutionM, 2)} m separation`}
+            label={`${units.format(result.linearResolutionM, "m", 2)} separation`}
             description="Either point image is centered on the other's first dark ring."
           >
             <DiffractionResolutionCalculatorVisualization result={result} />

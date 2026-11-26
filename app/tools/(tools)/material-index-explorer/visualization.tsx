@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { useState } from "react";
 
 import type { MaterialIndexResult, MaterialIndexRow } from "@packages/backend/tools/logic/material-index-explorer";
@@ -24,10 +26,6 @@ const rankColor = (index: number) => {
 
 function propertyValue(material: MaterialIndexRow, objective: MaterialIndexResult["objective"]) {
   return objective.includes("strength") ? material.yieldStrengthMpa : material.elasticModulusGpa;
-}
-
-function propertyLabel(objective: MaterialIndexResult["objective"]) {
-  return objective.includes("strength") ? "yield strength sigma_y (MPa)" : "elastic modulus E (GPa)";
 }
 
 function indexPropertyAtDensity(
@@ -86,6 +84,8 @@ function indexLinePath({
 }
 
 export default function MaterialIndexVisualization({ result }: { result: MaterialIndexResult }) {
+  const displayUnits = useToolUnits();
+  const propertyUnit = result.objective.includes("strength") ? "MPa" : "GPa";
   const [activeMaterialName, setActiveMaterialName] = useState<string | null>(null);
   const ranked = result.rankedMaterials;
   const best = ranked[0];
@@ -163,7 +163,7 @@ export default function MaterialIndexVisualization({ result }: { result: Materia
         {[1500, 3000, 6000, 9000].map((density) => {
           const x = logPosition(density, densityMin, densityMax, plot.x, plot.width);
           return (
-            <g key={density}>
+            <g key={format(displayUnits.value(density, "kg/m3"), 1)}>
               <line
                 x1={x}
                 x2={x}
@@ -178,7 +178,7 @@ export default function MaterialIndexVisualization({ result }: { result: Materia
                 textAnchor="middle"
                 className="fill-muted-foreground text-[13px]"
               >
-                {density}
+                {format(displayUnits.value(density, "kg/m3"), 1)}
               </text>
             </g>
           );
@@ -197,7 +197,7 @@ export default function MaterialIndexVisualization({ result }: { result: Materia
                 strokeDasharray="4 6"
               />
               <text x={plot.x - 12} y={y + 4} textAnchor="end" className="fill-muted-foreground text-[13px]">
-                {format(value, 0)}
+                {format(displayUnits.value(value, propertyUnit), 1)}
               </text>
             </g>
           );
@@ -238,7 +238,7 @@ export default function MaterialIndexVisualization({ result }: { result: Materia
                 className="cursor-pointer transition-[r]"
                 tabIndex={0}
                 role="button"
-                aria-label={`${material.name}, rank ${rank}, density ${format(material.densityKgM3, 0)} kilograms per cubic meter`}
+                aria-label={`${material.name}, rank ${rank}, density ${displayUnits.format(material.densityKgM3, "kg/m3", 2)}`}
                 onFocus={() => setActiveMaterialName(material.name)}
                 onBlur={() => setActiveMaterialName(null)}
                 onPointerEnter={() => setActiveMaterialName(material.name)}
@@ -285,7 +285,7 @@ export default function MaterialIndexVisualization({ result }: { result: Materia
                 #{activePoint.rank} {activePoint.material.name}
               </text>
               <text x={tooltip.x + 14} y={tooltip.y + 47} className="fill-muted-foreground text-[12px]">
-                density {format(activePoint.material.densityKgM3, 0)} kg/m3
+                density {displayUnits.format(activePoint.material.densityKgM3, "kg/m3", 2)}
               </text>
               <text x={tooltip.x + 14} y={tooltip.y + 66} className="fill-muted-foreground text-[12px]">
                 E/rho {format(activePoint.material.specificStiffnessMNmPerKg, 1)} MN m/kg
@@ -294,14 +294,14 @@ export default function MaterialIndexVisualization({ result }: { result: Materia
                 index {format(activePoint.material.normalizedPerformance, 3)} relative
               </text>
               <text x={tooltip.x + 14} y={tooltip.y + 104} className="fill-muted-foreground text-[12px]">
-                tie mass {format(activePoint.material.governingTieMassKg * 1000, 1)} g
+                tie mass {displayUnits.format(activePoint.material.governingTieMassKg * 1000, "g", 2)}
               </text>
             </g>
           </>
         )}
 
         <text x={plot.x + plot.width / 2} y="514" textAnchor="middle" className="fill-muted-foreground text-[14px]">
-          density rho (kg/m3)
+          density rho ({displayUnits.unit("kg/m3")})
         </text>
         <text
           x="22"
@@ -310,7 +310,8 @@ export default function MaterialIndexVisualization({ result }: { result: Materia
           transform={`rotate(-90 22 ${plot.y + plot.height / 2})`}
           className="fill-muted-foreground text-[14px]"
         >
-          {propertyLabel(result.objective)}
+          {result.objective.includes("strength") ? "yield strength sigma_y" : "elastic modulus E"} (
+          {displayUnits.unit(propertyUnit)})
         </text>
         <text x="466" y="70" className="fill-foreground text-[14px] font-semibold">
           higher material index
@@ -325,7 +326,7 @@ export default function MaterialIndexVisualization({ result }: { result: Materia
       <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <svg
           viewBox="0 0 560 190"
-          className="bg-default aspect-[560/190] w-full min-w-0 rounded-md"
+          className="bg-background aspect-[560/190] w-full min-w-0 rounded-md"
           role="img"
           aria-label="Tension member sizing comparison"
         >
@@ -362,7 +363,7 @@ export default function MaterialIndexVisualization({ result }: { result: Materia
           <Readout
             label="Best material"
             value={best.name}
-            detail={`${format(best.governingTieMassKg * 1000, 1)} g reference tie`}
+            detail={`${displayUnits.format(best.governingTieMassKg * 1000, "g", 2)} reference tie`}
           />
           <Readout
             label="Comparison mass"
@@ -372,7 +373,7 @@ export default function MaterialIndexVisualization({ result }: { result: Materia
           <Readout
             label="Governing check"
             value={best.governingMode}
-            detail={`area ${format(best.stiffnessLimitedAreaMm2, 1)} mm2 by stiffness`}
+            detail={`area ${displayUnits.format(best.stiffnessLimitedAreaMm2, "mm2", 3)} by stiffness`}
           />
         </div>
       </div>
@@ -393,6 +394,7 @@ function TieRod({
   material: MaterialIndexRow;
   label: string;
 }) {
+  const displayUnits = useToolUnits();
   return (
     <g>
       <text x="44" y={y + 4} className="fill-muted-foreground text-[12px]">
@@ -405,7 +407,7 @@ function TieRod({
         {material.name}
       </text>
       <text x="454" y={y + 13} className="fill-muted-foreground text-[11px]">
-        {format(material.governingTieMassKg * 1000, 1)} g
+        {displayUnits.format(material.governingTieMassKg * 1000, "g", 2)}
       </text>
     </g>
   );

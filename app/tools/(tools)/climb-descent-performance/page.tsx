@@ -1,5 +1,9 @@
 "use client";
 
+import { convertToolInput } from "../../components/tool-canonical-number-field";
+
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { Gauge, PlaneTakeoff, Route, Timer, TrendingDown } from "lucide-react";
 import { useState } from "react";
 
@@ -47,10 +51,7 @@ const climbRateUnits = [
   { value: "ft/min", label: "ft/min" },
 ];
 
-const formatInputValue = (value: number) =>
-  Number.isInteger(value)
-    ? value.toString()
-    : new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 }).format(value).replace(/,/g, "");
+const formatInputValue = (value: number) => String(Number(value.toPrecision(12)));
 const forceToN = (value: number, unit: ForceUnit) => (unit === "lbf" ? value * 4.4482216152605 : value);
 const speedToMps = (value: number, unit: SpeedUnit) => (unit === "kt" ? value * 0.514444444 : value);
 const distanceToM = (value: number, unit: DistanceUnit) => (unit === "ft" ? value * 0.3048 : value);
@@ -118,16 +119,12 @@ function calculateClimbDescentState(values: {
 }
 
 export default function ClimbDescentPerformancePage() {
-  const { unitSystem, isResolved } = useToolUnitPreference();
-  return (
-    <ClimbDescentWorkspace
-      key={isResolved ? unitSystem : "unresolved"}
-      unitSystem={isResolved ? unitSystem : "metric"}
-    />
-  );
+  const { unitSystem } = useToolUnitPreference();
+  return <ClimbDescentWorkspace unitSystem={unitSystem} />;
 }
 
 function ClimbDescentWorkspace({ unitSystem }: { unitSystem: "metric" | "imperial" }) {
+  const units = useToolUnits();
   const imperial = unitSystem === "imperial";
   const [thrust, setThrust] = useState(imperial ? formatInputValue(12000 / 4.4482216152605) : "12000");
   const [thrustUnit, setThrustUnit] = useState<ForceUnit>(imperial ? "lbf" : "N");
@@ -180,7 +177,10 @@ function ClimbDescentWorkspace({ unitSystem }: { unitSystem: "metric" | "imperia
                 onChange={(event) => setThrust(event.target.value)}
                 unit={thrustUnit}
                 units={forceUnits}
-                onUnitChange={(unit) => setThrustUnit(unit as ForceUnit)}
+                onUnitChange={(unit) => {
+                  setThrust(convertToolInput(thrust, thrustUnit, unit));
+                  setThrustUnit(unit as ForceUnit);
+                }}
               />
               <ToolQuantityField
                 id="drag"
@@ -189,7 +189,10 @@ function ClimbDescentWorkspace({ unitSystem }: { unitSystem: "metric" | "imperia
                 onChange={(event) => setDrag(event.target.value)}
                 unit={dragUnit}
                 units={forceUnits}
-                onUnitChange={(unit) => setDragUnit(unit as ForceUnit)}
+                onUnitChange={(unit) => {
+                  setDrag(convertToolInput(drag, dragUnit, unit));
+                  setDragUnit(unit as ForceUnit);
+                }}
               />
               <ToolQuantityField
                 id="airspeed"
@@ -198,7 +201,10 @@ function ClimbDescentWorkspace({ unitSystem }: { unitSystem: "metric" | "imperia
                 onChange={(event) => setTrueAirspeed(event.target.value)}
                 unit={trueAirspeedUnit}
                 units={speedUnits}
-                onUnitChange={(unit) => setTrueAirspeedUnit(unit as SpeedUnit)}
+                onUnitChange={(unit) => {
+                  setTrueAirspeed(convertToolInput(trueAirspeed, trueAirspeedUnit, unit));
+                  setTrueAirspeedUnit(unit as SpeedUnit);
+                }}
               />
               <ToolQuantityField
                 id="weight"
@@ -207,7 +213,10 @@ function ClimbDescentWorkspace({ unitSystem }: { unitSystem: "metric" | "imperia
                 onChange={(event) => setWeight(event.target.value)}
                 unit={weightUnit}
                 units={forceUnits}
-                onUnitChange={(unit) => setWeightUnit(unit as ForceUnit)}
+                onUnitChange={(unit) => {
+                  setWeight(convertToolInput(weight, weightUnit, unit));
+                  setWeightUnit(unit as ForceUnit);
+                }}
               />
             </FieldGroup>
           </ControlSection>
@@ -220,7 +229,10 @@ function ClimbDescentWorkspace({ unitSystem }: { unitSystem: "metric" | "imperia
                 onChange={(event) => setGlideAltitude(event.target.value)}
                 unit={glideAltitudeUnit}
                 units={distanceUnits}
-                onUnitChange={(unit) => setGlideAltitudeUnit(unit as DistanceUnit)}
+                onUnitChange={(unit) => {
+                  setGlideAltitude(convertToolInput(glideAltitude, glideAltitudeUnit, unit));
+                  setGlideAltitudeUnit(unit as DistanceUnit);
+                }}
               />
               <ToolNumberField
                 id="lift-drag"
@@ -235,7 +247,10 @@ function ClimbDescentWorkspace({ unitSystem }: { unitSystem: "metric" | "imperia
                 onChange={(event) => setGlideSpeed(event.target.value)}
                 unit={glideSpeedUnit}
                 units={speedUnits}
-                onUnitChange={(unit) => setGlideSpeedUnit(unit as SpeedUnit)}
+                onUnitChange={(unit) => {
+                  setGlideSpeed(convertToolInput(glideSpeed, glideSpeedUnit, unit));
+                  setGlideSpeedUnit(unit as SpeedUnit);
+                }}
               />
             </FieldGroup>
           </ControlSection>
@@ -248,7 +263,10 @@ function ClimbDescentWorkspace({ unitSystem }: { unitSystem: "metric" | "imperia
                 onChange={(event) => setAltitudeGain(event.target.value)}
                 unit={altitudeGainUnit}
                 units={distanceUnits}
-                onUnitChange={(unit) => setAltitudeGainUnit(unit as DistanceUnit)}
+                onUnitChange={(unit) => {
+                  setAltitudeGain(convertToolInput(altitudeGain, altitudeGainUnit, unit));
+                  setAltitudeGainUnit(unit as DistanceUnit);
+                }}
               />
               <ToolQuantityField
                 id="steady-roc"
@@ -257,7 +275,10 @@ function ClimbDescentWorkspace({ unitSystem }: { unitSystem: "metric" | "imperia
                 onChange={(event) => setSteadyClimbRate(event.target.value)}
                 unit={steadyClimbRateUnit}
                 units={climbRateUnits}
-                onUnitChange={(unit) => setSteadyClimbRateUnit(unit as ClimbRateUnit)}
+                onUnitChange={(unit) => {
+                  setSteadyClimbRate(convertToolInput(steadyClimbRate, steadyClimbRateUnit, unit));
+                  setSteadyClimbRateUnit(unit as ClimbRateUnit);
+                }}
               />
             </FieldGroup>
           </ControlSection>
@@ -270,25 +291,25 @@ function ClimbDescentWorkspace({ unitSystem }: { unitSystem: "metric" | "imperia
             <ToolMetrics>
               <ToolMetric
                 label="Rate of climb"
-                value={`${climb.rateOfClimbMps.toFixed(2)} m/s`}
+                value={`${units.format(climb.rateOfClimbMps, "m/s", 2)}`}
                 detail={`${climb.rateOfClimbFpm.toFixed(0)} ft/min`}
                 icon={PlaneTakeoff}
               />
               <ToolMetric
                 label="Climb angle"
                 value={`${climb.climbAngleDeg.toFixed(2)} deg`}
-                detail={`${climb.excessThrustN.toFixed(0)} N excess thrust`}
+                detail={`${units.format(climb.excessThrustN, "N", 0)} excess thrust`}
                 icon={Gauge}
               />
               <ToolMetric
                 label="Glide distance"
-                value={`${glide.glideDistanceKm.toFixed(2)} km`}
+                value={`${units.format(glide.glideDistanceKm, "km", 2)}`}
                 detail={`${glide.glideAngleDeg.toFixed(2)} deg glide angle`}
                 icon={Route}
               />
               <ToolMetric
                 label="Sink rate"
-                value={glide.sinkRateMps === null ? "N/A" : `${glide.sinkRateMps.toFixed(2)} m/s`}
+                value={glide.sinkRateMps === null ? "N/A" : `${units.format(glide.sinkRateMps, "m/s", 2)}`}
                 detail={
                   glide.sinkRateFpm === null ? "Glide speed not supplied" : `${glide.sinkRateFpm.toFixed(0)} ft/min`
                 }
@@ -309,7 +330,7 @@ function ClimbDescentWorkspace({ unitSystem }: { unitSystem: "metric" | "imperia
         {climb && glide && timeToClimb ? (
           <ToolVisual
             title="Climb and glide performance"
-            label={`${climb.rateOfClimbMps.toFixed(2)} m/s ROC`}
+            label={`${units.format(climb.rateOfClimbMps, "m/s", 2)} ROC`}
             description="Flight-path geometry and rate sensitivity preserve the existing interactive performance charts."
           >
             <ClimbDescentVisualization climb={climb} glide={glide} timeToClimb={timeToClimb} />

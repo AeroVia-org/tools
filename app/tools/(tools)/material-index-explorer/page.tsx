@@ -1,5 +1,8 @@
 "use client";
 
+import { ToolCanonicalNumberField } from "../../components/tool-canonical-number-field";
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { Activity, BadgeDollarSign, Boxes, Ruler } from "lucide-react";
 import { useState } from "react";
 
@@ -92,6 +95,7 @@ function calculateMaterialState(values: {
 }
 
 export default function MaterialIndexExplorerPage() {
+  const displayUnits = useToolUnits();
   const [objective, setObjective] = useState<MaterialIndexObjective>("tension-stiffness");
   const [lengthM, setLengthM] = useState("1");
   const [axialLoadN, setAxialLoadN] = useState("10000");
@@ -138,26 +142,26 @@ export default function MaterialIndexExplorerPage() {
               </SelectContent>
             </Select>
           </Field>
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="length"
             label="Tie length"
-            unit="m"
+            canonicalUnit="m"
             value={lengthM}
-            onChange={(event) => setLengthM(event.target.value)}
+            onValueChange={setLengthM}
           />
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="load"
             label="Axial load"
-            unit="N"
+            canonicalUnit="N"
             value={axialLoadN}
-            onChange={(event) => setAxialLoadN(event.target.value)}
+            onValueChange={setAxialLoadN}
           />
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="stiffness"
             label="Target axial stiffness"
-            unit="kN/mm"
+            canonicalUnit="kN/mm"
             value={axialStiffnessKnMm}
-            onChange={(event) => setAxialStiffnessKnMm(event.target.value)}
+            onValueChange={setAxialStiffnessKnMm}
           />
         </FieldGroup>
         <Separator className="my-6" />
@@ -172,26 +176,26 @@ export default function MaterialIndexExplorerPage() {
                 onChange={(event) => setCustomName(event.target.value)}
               />
             </Field>
-            <ToolNumberField
+            <ToolCanonicalNumberField
               id="custom-density"
               label="Density"
-              unit="kg/m³"
+              canonicalUnit="kg/m³"
               value={customDensity}
-              onChange={(event) => setCustomDensity(event.target.value)}
+              onValueChange={setCustomDensity}
             />
-            <ToolNumberField
+            <ToolCanonicalNumberField
               id="custom-modulus"
               label="Elastic modulus"
-              unit="GPa"
+              canonicalUnit="GPa"
               value={customModulus}
-              onChange={(event) => setCustomModulus(event.target.value)}
+              onValueChange={setCustomModulus}
             />
-            <ToolNumberField
+            <ToolCanonicalNumberField
               id="custom-yield"
               label="Yield strength"
-              unit="MPa"
+              canonicalUnit="MPa"
               value={customYield}
-              onChange={(event) => setCustomYield(event.target.value)}
+              onValueChange={setCustomYield}
             />
             <ToolNumberField
               id="custom-cost"
@@ -217,7 +221,7 @@ export default function MaterialIndexExplorerPage() {
               <ToolMetric
                 icon={Boxes}
                 label="Tie mass"
-                value={`${format(best.governingTieMassKg * 1000, 1)} g`}
+                value={displayUnits.format(best.governingTieMassKg * 1000, "g", 1)}
                 detail={`${best.governingMode}-limited`}
               />
               <ToolMetric
@@ -268,7 +272,7 @@ export default function MaterialIndexExplorerPage() {
                           {format(material.specificStiffnessMNmPerKg, 1)}
                         </td>
                         <td className="py-3 pr-4 text-right font-mono tabular-nums">
-                          {format(material.governingTieMassKg * 1000, 1)} g
+                          {displayUnits.format(material.governingTieMassKg * 1000, "g", 1)}
                         </td>
                       </tr>
                     ))}

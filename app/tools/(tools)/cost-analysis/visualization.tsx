@@ -215,7 +215,7 @@ export default function CostAnalysisVisualization({
       <div className="grid min-w-0 gap-4">
         <svg
           viewBox="0 0 720 190"
-          className="bg-default aspect-[720/190] w-full min-w-0 rounded-md"
+          className="bg-background aspect-[720/190] w-full min-w-0 rounded-md"
           role="img"
           aria-label="Average unit cost stack"
         >

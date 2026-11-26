@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { Focus, Ruler, Search } from "lucide-react";
 
 import { calculateTelescopeFocalLength } from "@packages/backend/tools/logic/telescope-focal-length";
@@ -21,13 +23,28 @@ const format = (value: number, digits = 2) =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
 
 const inputs = [
-  { key: "telescopeFocalLengthMm", label: "Telescope focal length", unit: "mm", defaultValue: "800" },
-  { key: "apertureMm", label: "Aperture", unit: "mm", defaultValue: "100" },
-  { key: "eyepieceFocalLengthMm", label: "Eyepiece focal length", unit: "mm", defaultValue: "20" },
+  {
+    key: "telescopeFocalLengthMm",
+    label: "Telescope focal length",
+    unit: "mm",
+    metricUnit: "mm",
+    imperialUnit: "mm",
+    defaultValue: "800",
+  },
+  { key: "apertureMm", label: "Aperture", unit: "mm", metricUnit: "mm", imperialUnit: "mm", defaultValue: "100" },
+  {
+    key: "eyepieceFocalLengthMm",
+    label: "Eyepiece focal length",
+    unit: "mm",
+    metricUnit: "mm",
+    imperialUnit: "mm",
+    defaultValue: "20",
+  },
   { key: "barlowFactor", label: "Barlow/reducer factor", unit: "x", defaultValue: "2" },
 ];
 
 export default function TelescopeFocalLengthCalculatorPage() {
+  const units = useToolUnits();
   const { fields, result, error } = useNumericToolForm({
     inputs,
     calculate: (values) =>
@@ -51,7 +68,7 @@ export default function TelescopeFocalLengthCalculatorPage() {
           <>
             <ToolVisual
               title="Equivalent focal train"
-              label={`${format(result.effectiveFocalLengthMm, 0)} mm`}
+              label={`${units.format(result.effectiveFocalLengthMm, "mm", 0, "mm")}`}
               description="The Barlow or reducer is folded into the effective focal length shown by this simplified optical train."
             >
               <TelescopeFocalLengthVisualization result={result} />
@@ -60,14 +77,14 @@ export default function TelescopeFocalLengthCalculatorPage() {
             <ToolMetrics>
               <ToolMetric
                 label="Effective focal length"
-                value={`${format(result.effectiveFocalLengthMm, 1)} mm`}
+                value={`${units.format(result.effectiveFocalLengthMm, "mm", 1, "mm")}`}
                 detail={`${format(result.barlowFactor)}× factor`}
                 icon={Ruler}
               />
               <ToolMetric
                 label="Magnification"
                 value={`${format(result.magnification, 1)}×`}
-                detail={`exit pupil ${format(result.exitPupilMm)} mm`}
+                detail={`exit pupil ${units.format(result.exitPupilMm, "mm", 2, "mm")}`}
                 icon={Search}
               />
               <ToolMetric

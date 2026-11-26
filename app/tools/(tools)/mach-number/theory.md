@@ -16,7 +16,7 @@ $$
 a = \sqrt{\gamma R T}
 $$
 
-where $\gamma = 1.4$ for air, $R = 287.05\ \mathrm{J/(kg\,K)}$, and $T$ is static temperature in kelvin. The calculator gets $T$ from the International Standard Atmosphere model at the entered altitude.
+where $\gamma = 1.4$ for air, $R = 287.053\ \mathrm{J/(kg\,K)}$, and $T$ is static temperature in kelvin. Altitude is geometric and is converted to geopotential height for the lower reference layers. From 80 to 86 km, the 1976 mean-molar-mass correction is applied to both kinetic temperature and the specific gas constant. This calculator remains bounded at 86 km; its ideal diatomic $\gamma=1.4$ approximation is not extended to the variable-composition, rarefied upper atmosphere.
 
 When solving the other direction, the same definition is rearranged:
 

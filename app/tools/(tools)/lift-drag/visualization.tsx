@@ -1,5 +1,6 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
 import { generateNaca4Airfoil } from "@packages/backend/tools/logic/airfoil-generator-naca";
 import type { LiftDragResult } from "@packages/backend/tools/logic/lift-drag";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@packages/ui/components/ui/chart";
@@ -157,6 +158,7 @@ function mergeCoefficientSnapPoints(points: CoefficientChartDatum[], specialPoin
 }
 
 export function LiftDragVisualization({ result, curve, angleOfAttack, airfoilType }: LiftDragVisualizationProps) {
+  const displayUnits = useToolUnits();
   const aoa = clamp(angleOfAttack, -8, 24);
   const liftScale = clamp(result.lift / Math.max(result.lift + result.drag, 1), 0.34, 0.9);
   const dragScale = clamp(result.drag / Math.max(result.lift + result.drag, 1), 0.28, 0.56);
@@ -374,14 +376,18 @@ export function LiftDragVisualization({ result, curve, angleOfAttack, airfoilTyp
             <span className="bg-primary mt-2 h-0.5 w-6 shrink-0 rounded-full" />
             <div className="min-w-0">
               <p className="text-foreground font-medium">Lift vector</p>
-              <p className="text-primary mt-0.5 font-semibold tabular-nums">{format(result.lift, 0)} N</p>
+              <p className="text-primary mt-0.5 font-semibold tabular-nums">
+                {displayUnits.format(result.lift, "N", 0)}
+              </p>
             </div>
           </div>
           <div className="flex min-w-0 items-start gap-2.5">
             <span className="bg-secondary mt-2 h-0.5 w-6 shrink-0 rounded-full" />
             <div className="min-w-0">
               <p className="text-foreground font-medium">Drag vector</p>
-              <p className="text-secondary mt-0.5 font-semibold tabular-nums">{format(result.drag, 0)} N</p>
+              <p className="text-secondary mt-0.5 font-semibold tabular-nums">
+                {displayUnits.format(result.drag, "N", 0)}
+              </p>
             </div>
           </div>
           <div className="flex min-w-0 items-start gap-2.5">

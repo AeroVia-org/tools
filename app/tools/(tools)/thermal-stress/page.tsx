@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { Expand, MoveHorizontal, Thermometer } from "lucide-react";
 
 import { calculateThermalStressCalculator } from "@packages/backend/tools/logic/thermal-stress";
@@ -28,12 +30,13 @@ const inputs = [
     unit: "microstrain/K",
     defaultValue: "23",
   },
-  { key: "temperatureChangeK", label: "Temperature change", unit: "K", defaultValue: "80" },
+  { key: "temperatureChangeK", label: "Temperature change", unit: "ΔK", defaultValue: "80" },
   { key: "areaMm2", label: "Area", unit: "mm2", defaultValue: "250" },
   { key: "constraintFactor", label: "Constraint factor", unit: "0-1", defaultValue: "1" },
 ];
 
 export default function ThermalStressCalculatorPage() {
+  const units = useToolUnits();
   const { fields, result, error } = useNumericToolForm({
     inputs,
     calculate: (values) =>
@@ -58,7 +61,7 @@ export default function ThermalStressCalculatorPage() {
             <ToolMetrics>
               <ToolMetric
                 label="Thermal stress"
-                value={`${format(result.thermalStressMagnitudeMpa)} MPa`}
+                value={`${units.format(result.thermalStressMagnitudeMpa, "MPa", 2)}`}
                 detail={result.stressSense === "none" ? "no restrained strain" : `${result.stressSense} from restraint`}
                 icon={Thermometer}
               />
@@ -70,7 +73,7 @@ export default function ThermalStressCalculatorPage() {
               />
               <ToolMetric
                 label="Thermal force"
-                value={`${format(result.thermalForceMagnitudeN)} N`}
+                value={`${units.format(result.thermalForceMagnitudeN, "N", 2)}`}
                 detail="reaction across the section"
                 icon={MoveHorizontal}
               />
@@ -83,7 +86,7 @@ export default function ThermalStressCalculatorPage() {
         {result ? (
           <ToolVisual
             title="Thermal restraint"
-            label={`${format(result.thermalStressMagnitudeMpa, 1)} MPa ${result.stressSense === "none" ? "no reaction" : result.stressSense}`}
+            label={`${units.format(result.thermalStressMagnitudeMpa, "MPa", 1)} ${result.stressSense === "none" ? "no reaction" : result.stressSense}`}
             description="Free strain becomes stress where expansion is blocked."
           >
             <ThermalStressCalculatorVisualization result={result} />

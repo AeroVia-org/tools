@@ -1,5 +1,8 @@
 "use client";
 
+import { convertToolInput } from "../../components/tool-canonical-number-field";
+
+import { useToolUnits } from "../../components/use-tool-units";
 import { Gauge, Plane, Thermometer, Volume2 } from "lucide-react";
 import { useState } from "react";
 
@@ -96,11 +99,16 @@ function calculateMachState({
 }
 
 export default function MachCalculatorPage() {
-  const [airspeed, setAirspeed] = useState("600");
-  const [altitude, setAltitude] = useState("10000");
+  const displayUnits = useToolUnits();
+  const [airspeed, setAirspeed] = useState(() =>
+    String(Number(displayUnits.value(600, "m/s", undefined).toPrecision(12))),
+  );
+  const [altitude, setAltitude] = useState(() =>
+    String(Number(displayUnits.value(10000, "m", undefined).toPrecision(12))),
+  );
   const [machNumber, setMachNumber] = useState("0.85");
-  const [altitudeUnit, setAltitudeUnit] = useState<AltitudeUnit>("m");
-  const [velocityUnit, setVelocityUnit] = useState<VelocityUnit>("m/s");
+  const [altitudeUnit, setAltitudeUnit] = useState<AltitudeUnit>(() => displayUnits.unit("m") as AltitudeUnit);
+  const [velocityUnit, setVelocityUnit] = useState<VelocityUnit>(() => displayUnits.unit("m/s") as VelocityUnit);
   const [calculationMode, setCalculationMode] = useState<CalculationMode>("calculateMach");
 
   const { result, error } = calculateMachState({
@@ -139,7 +147,11 @@ export default function MachCalculatorPage() {
               onChange={(event) => setAirspeed(event.target.value)}
               unit={velocityUnit}
               units={velocityUnitOptions}
-              onUnitChange={(unit) => setVelocityUnit(unit as VelocityUnit)}
+              onUnitChange={(unit) => {
+                if (!unit) return;
+                setAirspeed((current) => convertToolInput(current, velocityUnit, unit));
+                setVelocityUnit(unit as VelocityUnit);
+              }}
             />
           ) : (
             <ToolNumberField
@@ -159,7 +171,11 @@ export default function MachCalculatorPage() {
             onChange={(event) => setAltitude(event.target.value)}
             unit={altitudeUnit}
             units={altitudeUnitOptions}
-            onUnitChange={(unit) => setAltitudeUnit(unit as AltitudeUnit)}
+            onUnitChange={(unit) => {
+              if (!unit) return;
+              setAltitude((current) => convertToolInput(current, altitudeUnit, unit));
+              setAltitudeUnit(unit as AltitudeUnit);
+            }}
           />
         </FieldGroup>
 
@@ -177,20 +193,20 @@ export default function MachCalculatorPage() {
               />
               <ToolMetric
                 label="True airspeed"
-                value={`${formatNumber(result.airspeed)} m/s`}
-                detail={`${formatNumber(MStoKMH(result.airspeed))} km/h ≈ ${formatNumber(result.airspeed * 1.94384, 1)} knots`}
+                value={`${displayUnits.format(result.airspeed, "m/s", 2, velocityUnit)}`}
+                detail={`${displayUnits.format(MStoKMH(result.airspeed), "km/h", 2)} ≈ ${formatNumber(result.airspeed * 1.94384, 1)} knots`}
                 icon={Plane}
               />
               <ToolMetric
                 label="Local speed of sound"
-                value={`${formatNumber(result.speedOfSound)} m/s`}
-                detail={`${formatNumber(MStoKMH(result.speedOfSound))} km/h`}
+                value={`${displayUnits.format(result.speedOfSound, "m/s", 2, velocityUnit)}`}
+                detail={`${displayUnits.format(MStoKMH(result.speedOfSound), "km/h", 2)}`}
                 icon={Volume2}
               />
               <ToolMetric
                 label="Air temperature"
-                value={`${formatNumber(result.temperatureC, 1)} °C`}
-                detail={`${formatNumber(result.temperatureF, 1)} °F / ${formatNumber(result.temperature, 1)} K`}
+                value={`${displayUnits.format(result.temperatureC, "°C", 1)}`}
+                detail={`${formatNumber(result.temperature, 1)} K`}
                 icon={Thermometer}
               />
             </ToolMetrics>
@@ -205,7 +221,7 @@ export default function MachCalculatorPage() {
             label={`M ${formatNumber(result.machNumber, 2)} · ${result.regimeDescription}`}
             description="Mach compares aircraft speed with the local speed of sound; supersonic disturbances form a trailing cone."
           >
-            <Visualization result={result} />
+            <Visualization result={result} velocityUnit={velocityUnit} />
           </ToolVisual>
         ) : (
           <ToolEmpty>Correct the inputs to restore the Mach wave geometry.</ToolEmpty>

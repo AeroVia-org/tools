@@ -23,7 +23,7 @@ const format = (value: number, digits = 3) =>
 const inputs = [
   { key: "angularRateDegS", label: "Angular rate", unit: "deg/s", defaultValue: "0.8" },
   { key: "exposureSeconds", label: "Exposure time", unit: "s", defaultValue: "2" },
-  { key: "focalLengthMm", label: "Focal length", unit: "mm", defaultValue: "50" },
+  { key: "focalLengthMm", label: "Focal length", unit: "mm", metricUnit: "mm", imperialUnit: "mm", defaultValue: "50" },
   { key: "pixelPitchMicrometers", label: "Pixel pitch", unit: "um", defaultValue: "4.8" },
   { key: "maxStreakPixels", label: "Max streak", unit: "px", defaultValue: "20" },
 ];

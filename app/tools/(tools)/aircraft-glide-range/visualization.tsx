@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { useRef, useState } from "react";
 
 import type { AircraftGlideRangeResult } from "@packages/backend/tools/logic/aircraft-glide-range";
@@ -16,6 +18,7 @@ interface GlideTarget {
 }
 
 export default function AircraftGlideRangeVisualization({ result }: { result: AircraftGlideRangeResult }) {
+  const units = useToolUnits();
   const visualRef = useRef<HTMLDivElement>(null);
   const [hoveredTarget, setHoveredTarget] = useState<GlideTarget | null>(null);
   const [selectedTarget, setSelectedTarget] = useState<GlideTarget | null>(null);
@@ -249,11 +252,13 @@ export default function AircraftGlideRangeVisualization({ result }: { result: Ai
             }}
           >
             <p className="text-muted-foreground font-semibold tracking-[0.1em] uppercase">Glide point</p>
-            <p className="mt-0.5 text-sm font-semibold tabular-nums">{format(inspectedDistanceKm)} km downrange</p>
+            <p className="mt-0.5 text-sm font-semibold tabular-nums">
+              {units.format(inspectedDistanceKm, "km", 2)} downrange
+            </p>
             <div className="text-muted-foreground mt-1 grid grid-cols-2 gap-x-4">
               <span>Altitude</span>
               <span className="text-foreground text-right font-medium tabular-nums">
-                {format(inspectedAltitudeM, 0)} m
+                {units.format(inspectedAltitudeM, "m", 0)}
               </span>
               <span>Elapsed</span>
               <span className="text-foreground text-right font-medium tabular-nums">

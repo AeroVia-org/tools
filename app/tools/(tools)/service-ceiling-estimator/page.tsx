@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { Gauge, Mountain, TrendingUp } from "lucide-react";
 
 import { calculateServiceCeilingEstimator } from "@packages/backend/tools/logic/service-ceiling-estimator";
@@ -71,6 +73,7 @@ const inputs = [
 ];
 
 export default function ServiceCeilingEstimatorPage() {
+  const units = useToolUnits();
   const { fields, result, error } = useNumericToolForm({
     inputs,
     calculate: (values) =>
@@ -93,19 +96,19 @@ export default function ServiceCeilingEstimatorPage() {
             <ToolMetrics>
               <ToolMetric
                 label="Service ceiling"
-                value={`${format(result.serviceCeilingM)} m`}
-                detail={`${format(result.serviceCeilingFt, 0)} ft at threshold climb rate`}
+                value={`${units.format(result.serviceCeilingM, "m", 2)}`}
+                detail={`${units.format(result.serviceCeilingFt, "ft", 0)} at threshold climb rate`}
                 icon={Mountain}
               />
               <ToolMetric
                 label="Absolute ceiling"
-                value={`${format(result.absoluteCeilingM)} m`}
-                detail={`${format(result.absoluteCeilingFt, 0)} ft at zero climb rate`}
+                value={`${units.format(result.absoluteCeilingM, "m", 2)}`}
+                detail={`${units.format(result.absoluteCeilingFt, "ft", 0)} at zero climb rate`}
                 icon={Gauge}
               />
               <ToolMetric
                 label="Climb margin"
-                value={`${format(result.absoluteCeilingM - result.serviceCeilingM)} m`}
+                value={`${units.format(result.absoluteCeilingM - result.serviceCeilingM, "m", 2)}`}
                 detail="between service and absolute ceiling"
                 icon={TrendingUp}
               />

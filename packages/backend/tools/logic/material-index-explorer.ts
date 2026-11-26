@@ -167,7 +167,8 @@ export function calculateMaterialIndexExplorer(input: {
     lengthM,
     axialLoadN,
     axialStiffnessNPerM,
-    bestMaterialName: rankedMaterials[0].name,
+    // At least two inputs were validated above; mapping and sorting preserve their count.
+    bestMaterialName: rankedMaterials[0]!.name,
     rankedMaterials,
   };
 }

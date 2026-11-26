@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+import { ToolCanonicalNumberField } from "../../components/tool-canonical-number-field";
 import { Camera, Expand, Eye } from "lucide-react";
 import { useState } from "react";
 
@@ -47,6 +49,7 @@ function calculateFovState(values: {
 }
 
 export default function FieldOfViewCalculatorPage() {
+  const displayUnits = useToolUnits();
   const [focalLengthMm, setFocalLengthMm] = useState("50");
   const [pixelPitchMicrometers, setPixelPitchMicrometers] = useState("6");
   const [imageWidthPixels, setImageWidthPixels] = useState("6000");
@@ -99,14 +102,14 @@ export default function FieldOfViewCalculatorPage() {
             value={imageHeightPixels}
             onChange={(event) => setImageHeightPixels(event.target.value)}
           />
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="distance"
             label="Target distance"
-            unit="m"
+            canonicalUnit="m"
             min="0.001"
             step="0.1"
             value={targetDistanceM}
-            onChange={(event) => setTargetDistanceM(event.target.value)}
+            onValueChange={setTargetDistanceM}
           />
         </FieldGroup>
         <ToolError message={error} />
@@ -123,13 +126,13 @@ export default function FieldOfViewCalculatorPage() {
               <ToolMetric
                 icon={Expand}
                 label="Footprint"
-                value={`${format(result.footprintWidthM, 1)} × ${format(result.footprintHeightM, 1)} m`}
+                value={`${displayUnits.format(result.footprintWidthM, "m", 1)} × ${displayUnits.format(result.footprintHeightM, "m", 1)}`}
                 detail="At target distance"
               />
               <ToolMetric
                 icon={Camera}
                 label="Sensor diagonal"
-                value={`${format(result.sensorDiagonalMm, 2)} mm`}
+                value={`${displayUnits.format(result.sensorDiagonalMm, "mm", 2)}`}
                 detail={`Diagonal FOV ${format(result.diagonalFovDeg, 2)} deg`}
               />
             </ToolMetrics>

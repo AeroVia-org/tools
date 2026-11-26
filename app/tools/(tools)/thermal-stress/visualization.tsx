@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { useRef, useState } from "react";
 import type { ThermalStressCalculatorResult } from "@packages/backend/tools/logic/thermal-stress";
 
@@ -69,6 +71,7 @@ function VectorArrow({
 }
 
 export default function ThermalStressCalculatorVisualization({ result }: { result: ThermalStressCalculatorResult }) {
+  const units = useToolUnits();
   const [activeRegion, setActiveRegion] = useState<"thermal" | "restraint" | "reaction" | null>(null);
   const touchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wantsExpansion = result.freeThermalStrain >= 0;
@@ -96,7 +99,7 @@ export default function ThermalStressCalculatorVisualization({ result }: { resul
     activeRegion === "thermal"
       ? {
           label: "Thermal input",
-          value: `${format(result.temperatureChangeK, 1)} K`,
+          value: `${units.format(result.temperatureChangeK, "ΔK", 1)}`,
           detail: `${format(result.thermalExpansionMicroPerK, 1)} microstrain/K sets the free strain before restraint.`,
         }
       : activeRegion === "restraint"
@@ -108,12 +111,12 @@ export default function ThermalStressCalculatorVisualization({ result }: { resul
         : activeRegion === "reaction"
           ? {
               label: "Reaction force",
-              value: `${format(result.thermalForceMagnitudeN, 0)} N`,
-              detail: `${format(result.thermalStressMagnitudeMpa, 1)} MPa ${stressLabel} across ${format(result.areaMm2, 0)} mm2.`,
+              value: `${units.format(result.thermalForceMagnitudeN, "N", 0)}`,
+              detail: `${units.format(result.thermalStressMagnitudeMpa, "MPa", 1)} ${stressLabel} across ${units.format(result.areaMm2, "mm2", 0)}.`,
             }
           : {
               label: "Thermal restraint",
-              value: `${format(result.thermalStressMagnitudeMpa, 1)} MPa ${stressLabel}`,
+              value: `${units.format(result.thermalStressMagnitudeMpa, "MPa", 1)} ${stressLabel}`,
               detail: "Inspect the heat input, restrained strain, or reaction force.",
             };
 
@@ -227,8 +230,8 @@ export default function ThermalStressCalculatorVisualization({ result }: { resul
             />
           ))}
           <text x="238" y="56" className="fill-muted-foreground text-[12px]">
-            Delta T {format(result.temperatureChangeK, 1)} K, alpha {format(result.thermalExpansionMicroPerK, 1)}{" "}
-            microstrain/K
+            Delta T {units.format(result.temperatureChangeK, "ΔK", 1)}, alpha{" "}
+            {format(result.thermalExpansionMicroPerK, 1)} microstrain/K
           </text>
         </g>
 
@@ -265,7 +268,7 @@ export default function ThermalStressCalculatorVisualization({ result }: { resul
             reaction force
           </text>
           <text x="446" y="314" className="fill-foreground text-[18px] font-semibold">
-            {format(result.thermalForceMagnitudeN, 0)} N
+            {units.format(result.thermalForceMagnitudeN, "N", 0)}
           </text>
         </g>
 
@@ -429,7 +432,7 @@ export default function ThermalStressCalculatorVisualization({ result }: { resul
           strokeWidth={reactionStroke}
         />
         <text x="88" y="46" className="fill-muted-foreground text-[12px]">
-          Delta T {format(result.temperatureChangeK, 1)} K
+          Delta T {units.format(result.temperatureChangeK, "ΔK", 1)}
         </text>
         <text x="74" y="232" className="fill-muted-foreground text-[12px]">
           prevented strain
@@ -441,7 +444,7 @@ export default function ThermalStressCalculatorVisualization({ result }: { resul
           reaction
         </text>
         <text x="236" y="258" className="fill-foreground text-[17px] font-semibold">
-          {format(result.thermalForceMagnitudeN, 0)} N
+          {units.format(result.thermalForceMagnitudeN, "N", 0)}
         </text>
         <rect
           x="132"
@@ -506,13 +509,13 @@ export default function ThermalStressCalculatorVisualization({ result }: { resul
         />
         <Readout
           label="Stress state"
-          value={`${format(result.thermalStressMagnitudeMpa, 1)} MPa`}
+          value={`${units.format(result.thermalStressMagnitudeMpa, "MPa", 1)}`}
           detail={stressLabel}
         />
         <Readout
           label="Reaction force"
-          value={`${format(result.thermalForceMagnitudeN, 0)} N`}
-          detail={`${format(result.areaMm2, 0)} mm2 section area`}
+          value={`${units.format(result.thermalForceMagnitudeN, "N", 0)}`}
+          detail={`${units.format(result.areaMm2, "mm2", 0)} section area`}
         />
       </div>
     </div>

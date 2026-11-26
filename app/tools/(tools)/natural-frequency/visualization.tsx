@@ -1,3 +1,4 @@
+import { useToolUnits } from "../../components/use-tool-units";
 import type { NaturalFrequencyResult } from "@packages/backend/tools/logic/natural-frequency";
 
 const format = (value: number, digits = 2) =>
@@ -30,6 +31,7 @@ function buildResponsePath(result: NaturalFrequencyResult) {
 }
 
 export default function Visualization({ result }: { result: NaturalFrequencyResult }) {
+  const displayUnits = useToolUnits();
   const massShift = clamp(result.naturalFrequencyHz / 18, 0.08, 1) * 18;
   const responsePath = buildResponsePath(result);
   const responseLabel =
@@ -45,7 +47,8 @@ export default function Visualization({ result }: { result: NaturalFrequencyResu
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 text-sm">
           <p className="text-foreground font-semibold">Single-degree-of-freedom oscillator</p>
           <p className="text-muted-foreground">
-            k = {format(result.stiffnessNPerM, 0)} N/m, m = {format(result.massKg, 2)} kg
+            k = {displayUnits.format(result.stiffnessNPerM, "N/m", 0)}, m ={" "}
+            {displayUnits.format(result.massKg, "kg", 2)}
           </p>
         </div>
 
@@ -105,11 +108,15 @@ export default function Visualization({ result }: { result: NaturalFrequencyResu
         <div className="grid gap-4 text-sm sm:grid-cols-3">
           <div>
             <p className="text-muted-foreground">Critical damping</p>
-            <p className="text-foreground mt-1 font-semibold">{format(result.criticalDampingNsPerM, 2)} N s/m</p>
+            <p className="text-foreground mt-1 font-semibold">
+              {displayUnits.format(result.criticalDampingNsPerM, "N s/m", 2)}
+            </p>
           </div>
           <div>
             <p className="text-muted-foreground">Damping coefficient</p>
-            <p className="text-foreground mt-1 font-semibold">{format(result.dampingCoefficientNsPerM, 2)} N s/m</p>
+            <p className="text-foreground mt-1 font-semibold">
+              {displayUnits.format(result.dampingCoefficientNsPerM, "N s/m", 2)}
+            </p>
           </div>
           <div>
             <p className="text-muted-foreground">Regime</p>

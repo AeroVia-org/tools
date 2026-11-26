@@ -1,5 +1,9 @@
 "use client";
 
+import { convertToolInput } from "../../components/tool-canonical-number-field";
+
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { useEffect, useRef, useState } from "react";
 import {
   FaBalanceScale,
@@ -76,6 +80,7 @@ function SourceBadge({ source }: { source: string }) {
 }
 
 export default function AircraftWeightCalculatorPage() {
+  const units = useToolUnits();
   const { unitSystem, isResolved: isUnitPreferenceResolved } = useToolUnitPreference();
   const hasAppliedResolvedUnitPreference = useRef(isUnitPreferenceResolved);
   const hasEditedInputs = useRef(false);
@@ -86,7 +91,9 @@ export default function AircraftWeightCalculatorPage() {
   const [advancedAssumptionsOpen, setAdvancedAssumptionsOpen] = useState(false);
 
   // Weight inputs
-  const [takeoffWeight, setTakeoffWeight] = useState<string>("80000");
+  const [takeoffWeight, setTakeoffWeight] = useState<string>(
+    unitSystem === "imperial" ? String(80000 / 0.45359237) : "80000",
+  );
   const [emptyWeight, setEmptyWeight] = useState<string>("");
   const [fuelWeight, setFuelWeight] = useState<string>("");
   const [payloadWeight, setPayloadWeight] = useState<string>("");
@@ -329,6 +336,14 @@ export default function AircraftWeightCalculatorPage() {
                   value={weightUnit}
                   onValueChange={(value) => {
                     hasEditedInputs.current = true;
+                    setTakeoffWeight(convertToolInput(takeoffWeight, weightUnit, value as WeightUnit));
+                    setEmptyWeight(convertToolInput(emptyWeight, weightUnit, value as WeightUnit));
+                    setFuelWeight(convertToolInput(fuelWeight, weightUnit, value as WeightUnit));
+                    setPayloadWeight(convertToolInput(payloadWeight, weightUnit, value as WeightUnit));
+                    setCrewWeight(convertToolInput(crewWeight, weightUnit, value as WeightUnit));
+                    setMtow(convertToolInput(mtow, weightUnit, value as WeightUnit));
+                    setMzfw(convertToolInput(mzfw, weightUnit, value as WeightUnit));
+                    setMaxFuelCapacity(convertToolInput(maxFuelCapacity, weightUnit, value as WeightUnit));
                     setWeightUnit(value as WeightUnit);
                   }}
                 >
@@ -364,6 +379,14 @@ export default function AircraftWeightCalculatorPage() {
                   value={weightUnit}
                   onValueChange={(value) => {
                     hasEditedInputs.current = true;
+                    setTakeoffWeight(convertToolInput(takeoffWeight, weightUnit, value as WeightUnit));
+                    setEmptyWeight(convertToolInput(emptyWeight, weightUnit, value as WeightUnit));
+                    setFuelWeight(convertToolInput(fuelWeight, weightUnit, value as WeightUnit));
+                    setPayloadWeight(convertToolInput(payloadWeight, weightUnit, value as WeightUnit));
+                    setCrewWeight(convertToolInput(crewWeight, weightUnit, value as WeightUnit));
+                    setMtow(convertToolInput(mtow, weightUnit, value as WeightUnit));
+                    setMzfw(convertToolInput(mzfw, weightUnit, value as WeightUnit));
+                    setMaxFuelCapacity(convertToolInput(maxFuelCapacity, weightUnit, value as WeightUnit));
                     setWeightUnit(value as WeightUnit);
                   }}
                 >
@@ -520,6 +543,13 @@ export default function AircraftWeightCalculatorPage() {
                   value={distanceUnit}
                   onValueChange={(value) => {
                     hasEditedInputs.current = true;
+                    setRange(
+                      convertToolInput(
+                        range,
+                        distanceUnit === "nm" ? "nmi" : distanceUnit,
+                        value === "nm" ? "nmi" : (value as DistanceUnit),
+                      ),
+                    );
                     setDistanceUnit(value as DistanceUnit);
                   }}
                 >
@@ -566,6 +596,7 @@ export default function AircraftWeightCalculatorPage() {
                     value={cruiseSpeedUnit}
                     onValueChange={(value) => {
                       hasEditedInputs.current = true;
+                      setCruiseSpeed(convertToolInput(cruiseSpeed, cruiseSpeedUnit, value as SpeedUnit));
                       setCruiseSpeedUnit(value as SpeedUnit);
                     }}
                   >
@@ -600,6 +631,7 @@ export default function AircraftWeightCalculatorPage() {
                     value={cruiseAltitudeUnit}
                     onValueChange={(value) => {
                       hasEditedInputs.current = true;
+                      setCruiseAltitude(convertToolInput(cruiseAltitude, cruiseAltitudeUnit, value as AltitudeUnit));
                       setCruiseAltitudeUnit(value as AltitudeUnit);
                     }}
                   >
@@ -860,9 +892,11 @@ export default function AircraftWeightCalculatorPage() {
                       <div className="text-foreground text-sm font-medium">Cruise Speed</div>
                       <SourceBadge source={results.assumptionSources.cruiseSpeed} />
                     </div>
-                    <div className="text-foreground text-lg font-semibold">{formatNumber(results.cruiseSpeed)} m/s</div>
+                    <div className="text-foreground text-lg font-semibold">
+                      {units.format(results.cruiseSpeed, "m/s", 2)}
+                    </div>
                     <div className="text-muted-foreground mt-1 text-sm">
-                      {formatNumber(results.cruiseSpeed * 3.6)} km/h
+                      {units.format(results.cruiseSpeed * 3.6, "km/h", 2)}
                     </div>
                   </div>
                 </div>
@@ -875,10 +909,10 @@ export default function AircraftWeightCalculatorPage() {
                       <SourceBadge source={results.assumptionSources.cruiseAltitude} />
                     </div>
                     <div className="text-foreground text-lg font-semibold">
-                      {formatNumber(results.cruiseAltitude)} m
+                      {units.format(results.cruiseAltitude, "m", 2)}
                     </div>
                     <div className="text-muted-foreground mt-1 text-sm">
-                      {formatNumber(results.cruiseAltitude / 1000, 1)} km
+                      {units.format(results.cruiseAltitude / 1000, "km", 1)}
                     </div>
                   </div>
                 </div>
@@ -897,7 +931,7 @@ export default function AircraftWeightCalculatorPage() {
                       <SourceBadge source={results.assumptionSources.wingLoading} />
                     </div>
                     <div className="text-foreground text-lg font-semibold">
-                      {formatNumber(results.wingLoading)} N/m²
+                      {units.format(results.wingLoading, "N/m²", 2)}
                     </div>
                   </div>
                 </div>
@@ -972,7 +1006,7 @@ export default function AircraftWeightCalculatorPage() {
                   <div>
                     <div className="text-foreground text-sm font-medium">Equivalent Airspeed</div>
                     <div className="text-foreground text-lg font-semibold">
-                      {formatNumber(results.equivalentAirspeed)} m/s
+                      {units.format(results.equivalentAirspeed, "m/s", 2)}
                     </div>
                     <div className="text-muted-foreground mt-1 text-xs">Dynamic pressure equivalent at sea level</div>
                   </div>
@@ -983,7 +1017,7 @@ export default function AircraftWeightCalculatorPage() {
                   <div>
                     <div className="text-foreground text-sm font-medium">Dynamic Pressure</div>
                     <div className="text-foreground text-lg font-semibold">
-                      {formatNumber(results.dynamicPressure / 1000, 1)} kPa
+                      {units.format(results.dynamicPressure / 1000, "kPa", 1)}
                     </div>
                   </div>
                 </div>

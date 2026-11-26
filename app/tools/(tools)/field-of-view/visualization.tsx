@@ -1,9 +1,11 @@
+import { useToolUnits } from "../../components/use-tool-units";
 import type { FieldOfViewResult } from "@packages/backend/tools/logic/field-of-view";
 
 const format = (value: number, digits = 2) =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
 
 export default function Visualization({ result }: { result: FieldOfViewResult }) {
+  const displayUnits = useToolUnits();
   const footprintAspect = result.footprintWidthM / result.footprintHeightM;
   const footprintWidth = footprintAspect >= 1 ? 210 : Math.max(92, 210 * footprintAspect);
   const footprintHeight = footprintAspect >= 1 ? Math.max(92, 210 / footprintAspect) : 210;
@@ -34,7 +36,7 @@ export default function Visualization({ result }: { result: FieldOfViewResult })
           </div>
           <div>
             <span className="text-muted-foreground">range</span>
-            <p className="text-foreground font-semibold">{format(result.targetDistanceM, 0)} m</p>
+            <p className="text-foreground font-semibold">{displayUnits.format(result.targetDistanceM, "m", 0)}</p>
           </div>
           <div>
             <span className="text-muted-foreground">focal</span>
@@ -46,8 +48,9 @@ export default function Visualization({ result }: { result: FieldOfViewResult })
         <div className="mb-3">
           <p className="text-foreground text-sm font-semibold">Target-plane footprint</p>
           <p className="text-muted-foreground text-sm">
-            {format(result.footprintWidthM, 1)} x {format(result.footprintHeightM, 1)} m at{" "}
-            {format(result.targetDistanceM, 0)} m
+            {displayUnits.format(result.footprintWidthM, "m", 1)} x{" "}
+            {displayUnits.format(result.footprintHeightM, "m", 1)} at{" "}
+            {displayUnits.format(result.targetDistanceM, "m", 0)}
           </p>
         </div>
         <svg aria-label="Field of view footprint" className="block h-52 w-full" role="img" viewBox="0 0 340 222">
@@ -93,7 +96,7 @@ export default function Visualization({ result }: { result: FieldOfViewResult })
           </div>
           <div>
             <span className="text-muted-foreground">Footprint diagonal</span>
-            <p className="text-foreground font-semibold">{format(result.footprintDiagonalM, 1)} m</p>
+            <p className="text-foreground font-semibold">{displayUnits.format(result.footprintDiagonalM, "m", 1)}</p>
           </div>
         </div>
       </div>

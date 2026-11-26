@@ -237,21 +237,21 @@ describe("Tool Execution", () => {
       operation: "calculateIsaFromAltitude",
       args: { altitudeMeters: 1000 },
       assert: (result) => {
-        expectNumberClose(result, "temperature", 281.65, 2);
-        expectNumberClose(result, "pressure", 89874.45515908135, 3);
-        expectNumberClose(result, "density", 1.1116522819524908, 6);
+        expectNumberClose(result, "temperature", 281.6510223716947, 6);
+        expectNumberClose(result, "pressure", 89876.2851872712, 3);
+        expectNumberClose(result, "density", 1.1116589850558267, 6);
       },
     },
     {
       toolKey: "isa-atmosphere",
       operation: "calculateIsaFromPressure",
-      args: { pressurePa: 89874.45515908135 },
+      args: { pressurePa: 89876.2851872712 },
       assert: (result) => expectNumberClose(result, "altitude", 1000, 6),
     },
     {
       toolKey: "isa-atmosphere",
       operation: "calculateIsaFromTemperature",
-      args: { temperatureK: 281.65 },
+      args: { temperatureK: 281.6510223716947 },
       assert: (result) => expectNumberClose(result, "altitude", 1000, 6),
     },
     // Verification source: Raymer, Aircraft Design: A Conceptual Approach, preliminary weight fraction bookkeeping W0 = We + Wf + Wp + Wc.
@@ -271,11 +271,11 @@ describe("Tool Execution", () => {
         expectNumberClose(result, "fuelWeight", 20000, 6);
         expectNumberClose(result, "payloadWeight", 18400, 6);
         expectNumberClose(result, "crewWeight", 4000, 6);
-        expectNumberClose(result, "cruiseLiftCoefficient", 0.5275875503711559, 6);
+        expectNumberClose(result, "cruiseLiftCoefficient", 0.5263135327506734, 6);
       },
     },
     // Verification source: Breguet range/endurance equations from Raymer, Aircraft Design: A Conceptual Approach,
-    // with ISA density from U.S. Standard Atmosphere 1976 at 11,000 m for the cruise context.
+    // with ISA density from U.S. Standard Atmosphere 1976 at 11,000 geometric m for the cruise context.
     {
       toolKey: "aircraft-weight-sizing",
       operation: "calculateAircraftWeight",
@@ -296,9 +296,9 @@ describe("Tool Execution", () => {
       },
       assert: (result) => {
         expectNumberClose(result, "fuelWeight", 15795.42194452852, 6);
-        expectNumberClose(result, "cruiseAirDensity", 0.3639206419198647, 9);
-        expectNumberClose(result, "dynamicPressure", 10480.914487292102, 6);
-        expectNumberClose(result, "cruiseLiftCoefficient", 0.553386825837801, 6);
+        expectNumberClose(result, "cruiseAirDensity", 0.3648015641865601, 9);
+        expectNumberClose(result, "dynamicPressure", 10506.285048572932, 6);
+        expectNumberClose(result, "cruiseLiftCoefficient", 0.5520505081658539, 6);
         expect((result as { assumptionSources: Record<string, string> }).assumptionSources.liftToDragRatio).toBe(
           "override",
         );
@@ -524,15 +524,15 @@ describe("Tool Execution", () => {
       operation: "calculateMachNumber",
       args: { airspeedMS: 300, altitudeM: 0 },
       assert: (result) => {
-        expectNumberClose(result, "speedOfSound", 340.29228686527705, 6);
-        expectNumberClose(result, "machNumber", 0.881595062772525, 6);
+        expectNumberClose(result, "speedOfSound", 340.2941077869353, 6);
+        expectNumberClose(result, "machNumber", 0.881590345522132, 6);
       },
     },
     {
       toolKey: "mach-number",
       operation: "calculateAirspeed",
       args: { machNumber: 1, altitudeM: 0 },
-      assert: (result) => expectNumberClose(result, "airspeed", 340.29228686527705, 6),
+      assert: (result) => expectNumberClose(result, "airspeed", 340.2941077869353, 6),
     },
     // Verification source: White, Fluid Mechanics, Reynolds number definition Re = rho V L / mu = V L / nu.
     {

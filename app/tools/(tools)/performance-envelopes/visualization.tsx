@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@packages/ui/components/ui/chart";
 import type { StallSpeedForLoadResult, VnEnvelopeResult } from "@packages/backend/tools/logic/performance-envelopes";
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
@@ -15,6 +17,7 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 export function PerformanceEnvelopeVisualization({ envelope, selectedStall }: PerformanceEnvelopeVisualizationProps) {
+  const units = useToolUnits();
   const maxSpeed = envelope.designDiveSpeedMps;
   const selectedSpeed = Math.min(selectedStall.requiredSpeedMps, maxSpeed);
   const data = Array.from({ length: 84 }, (_, index) => {
@@ -46,7 +49,7 @@ export function PerformanceEnvelopeVisualization({ envelope, selectedStall }: Pe
             tickMargin={8}
             type="number"
             domain={[0, maxSpeed]}
-            tickFormatter={(value) => `${value}`}
+            tickFormatter={(value) => units.format(Number(value), "m/s", 0)}
           />
           <YAxis
             tickLine={false}
@@ -65,7 +68,7 @@ export function PerformanceEnvelopeVisualization({ envelope, selectedStall }: Pe
 
               return (
                 <div className="border-border bg-popover text-popover-foreground rounded-md border px-3 py-2 text-sm shadow-md">
-                  <p className="font-medium">{Number(label).toFixed(1)} m/s</p>
+                  <p className="font-medium">{units.format(Number(label), "m/s", 1)}</p>
                   <p className="text-muted-foreground">Positive: {Number(positive).toFixed(2)} g</p>
                   <p className="text-muted-foreground">Negative: {Number(negative).toFixed(2)} g</p>
                 </div>

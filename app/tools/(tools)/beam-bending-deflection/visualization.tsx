@@ -1,5 +1,6 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
 import type { BeamBendingResult } from "@packages/backend/tools/logic/beam-bending-deflection";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@packages/ui/components/ui/chart";
 import { CartesianGrid, LabelList, Line, LineChart, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
@@ -56,6 +57,7 @@ function ResponseTooltip({
   unit: string;
   digits: number;
 }) {
+  const displayUnits = useToolUnits();
   const point = payload?.[0]?.payload;
 
   if (!active || !point) {
@@ -64,9 +66,9 @@ function ResponseTooltip({
 
   return (
     <div className="border-border/70 bg-background pointer-events-none min-w-44 rounded-md border px-3 py-2 text-xs shadow-lg">
-      <p className="text-foreground font-semibold">x = {format(point.xM, 2)} m</p>
+      <p className="text-foreground font-semibold">x = {displayUnits.format(point.xM, "m", 2)}</p>
       <p className="text-foreground mt-1 font-mono text-sm font-semibold tabular-nums">
-        {format(point[dataKey], digits)} {unit}
+        {displayUnits.format(point[dataKey], unit, digits)}
       </p>
       <p className="text-muted-foreground mt-1">{title}</p>
     </div>
@@ -74,6 +76,7 @@ function ResponseTooltip({
 }
 
 function LoadDiagram({ result }: { result: BeamBendingResult }) {
+  const displayUnits = useToolUnits();
   const supportLeft = 64;
   const supportRight = 456;
   const midSpan = (supportLeft + supportRight) / 2;
@@ -93,7 +96,7 @@ function LoadDiagram({ result }: { result: BeamBendingResult }) {
         <h3 className="text-foreground min-w-0 text-xl font-semibold break-words">
           Simply supported beam with symmetric loading
         </h3>
-        <p className="text-muted-foreground text-sm">L = {format(result.spanM, 2)} m</p>
+        <p className="text-muted-foreground text-sm">L = {displayUnits.format(result.spanM, "m", 2)}</p>
       </div>
 
       <svg
@@ -145,7 +148,7 @@ function LoadDiagram({ result }: { result: BeamBendingResult }) {
               strokeWidth="4"
             />
             <text x={midSpan + 14} y={beamY - 62} className="fill-muted-foreground text-[13px]">
-              P = {format((result.pointLoadN ?? 0) / 1000, 2)} kN
+              P = {displayUnits.format((result.pointLoadN ?? 0) / 1000, "kN", 2)}
             </text>
           </>
         ) : (
@@ -175,7 +178,7 @@ function LoadDiagram({ result }: { result: BeamBendingResult }) {
               );
             })}
             <text x={midSpan - 64} y={beamY - 94} className="fill-muted-foreground text-[13px]">
-              w = {format((result.uniformLoadNPerM ?? 0) / 1000, 2)} kN/m
+              w = {displayUnits.format((result.uniformLoadNPerM ?? 0) / 1000, "kN/m", 2)}
             </text>
           </>
         )}
@@ -211,12 +214,13 @@ function ResponseChart({
   peak: ChartDatum;
   digits: number;
 }) {
+  const displayUnits = useToolUnits();
   return (
     <div className="min-w-0">
       <div className="mb-2 flex min-w-0 items-baseline justify-between gap-4">
         <h4 className="text-foreground text-sm font-semibold">{title}</h4>
         <p className="text-muted-foreground min-w-0 text-right text-xs">
-          peak {format(Math.abs(peak[dataKey]), digits)} {unit}
+          peak {displayUnits.format(Math.abs(peak[dataKey]), unit, digits)}
         </p>
       </div>
       <div className="relative min-w-0">
@@ -230,13 +234,16 @@ function ResponseChart({
               tickLine={false}
               axisLine={false}
               tickMargin={8}
-              label={{ value: "position x (m)", position: "insideBottom", offset: -8 }}
+              tickFormatter={(value) =>
+                displayUnits.value(Number(value), "m").toLocaleString(undefined, { maximumFractionDigits: 1 })
+              }
+              label={{ value: `position x (${displayUnits.unit("m")})`, position: "insideBottom", offset: -8 }}
             />
             <YAxis
               tickLine={false}
               axisLine={false}
               width={42}
-              tickFormatter={(value) => `${format(Number(value), digits)}`}
+              tickFormatter={(value) => `${format(displayUnits.value(Number(value), unit), digits)}`}
             />
             <ReferenceLine y={0} stroke="var(--border)" strokeDasharray="4 5" />
             <ReferenceDot x={peak.xM} y={peak[dataKey]} r={5} fill="var(--background)" stroke={color} strokeWidth={2} />
@@ -261,7 +268,7 @@ function ResponseChart({
                   if (index !== data.length - 1 || typeof x !== "number" || typeof y !== "number") return null;
                   return (
                     <text x={x - 6} y={y - 10} className="fill-muted-foreground text-[11px]" textAnchor="end">
-                      {format(Number(value), digits)} {unit}
+                      {displayUnits.format(Number(value), unit, digits)}
                     </text>
                   );
                 }}
@@ -275,6 +282,7 @@ function ResponseChart({
 }
 
 export default function Visualization({ result }: { result: BeamBendingResult }) {
+  const displayUnits = useToolUnits();
   const data = result.diagramPoints.map((point) => ({
     deflection: Number((point.deflectionM * 1000).toFixed(5)),
     moment: Number((point.momentNm / 1000).toFixed(5)),
@@ -330,24 +338,26 @@ export default function Visualization({ result }: { result: BeamBendingResult })
         <div className="min-w-0">
           <p className="text-muted-foreground text-xs">Left reaction</p>
           <p className="text-foreground mt-1 text-lg font-semibold break-words">
-            {format(result.leftReactionN / 1000, 3)} kN
+            {displayUnits.format(result.leftReactionN / 1000, "kN", 3)}
           </p>
         </div>
         <div className="min-w-0">
           <p className="text-muted-foreground text-xs">Right reaction</p>
           <p className="text-foreground mt-1 text-lg font-semibold break-words">
-            {format(result.rightReactionN / 1000, 3)} kN
+            {displayUnits.format(result.rightReactionN / 1000, "kN", 3)}
           </p>
         </div>
         <div className="min-w-0">
           <p className="text-muted-foreground text-xs">EI</p>
           <p className="text-foreground mt-1 text-lg font-semibold break-words">
-            {format(result.stiffnessParameterNm2 / 1000, 1)} kN m2
+            {displayUnits.format(result.stiffnessParameterNm2 / 1000, "kN m2", 1)}
           </p>
         </div>
         <div className="min-w-0">
           <p className="text-muted-foreground text-xs">Span</p>
-          <p className="text-foreground mt-1 text-lg font-semibold break-words">{format(result.spanM, 2)} m</p>
+          <p className="text-foreground mt-1 text-lg font-semibold break-words">
+            {displayUnits.format(result.spanM, "m", 2)}
+          </p>
         </div>
       </div>
     </div>

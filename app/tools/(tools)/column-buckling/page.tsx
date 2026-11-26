@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+import { ToolCanonicalNumberField } from "../../components/tool-canonical-number-field";
 import { ArrowDownToLine, Ratio, Ruler } from "lucide-react";
 import { useState } from "react";
 
@@ -49,6 +51,7 @@ function calculateBucklingState(values: {
 }
 
 export default function ColumnBucklingCalculatorPage() {
+  const displayUnits = useToolUnits();
   const [elasticModulusGpa, setElasticModulusGpa] = useState("200");
   const [areaMomentOfInertiaM4, setAreaMomentOfInertiaM4] = useState("0.000008");
   const [unsupportedLengthM, setUnsupportedLengthM] = useState("3");
@@ -66,32 +69,32 @@ export default function ColumnBucklingCalculatorPage() {
     <ToolPage toolKey="column-buckling">
       <ToolConsole>
         <FieldGroup>
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="elastic-modulus"
             label="Elastic modulus"
-            unit="GPa"
+            canonicalUnit="GPa"
             min="0.001"
             step="1"
             value={elasticModulusGpa}
-            onChange={(event) => setElasticModulusGpa(event.target.value)}
+            onValueChange={setElasticModulusGpa}
           />
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="inertia"
             label="Area moment of inertia"
-            unit="m⁴"
+            canonicalUnit="m⁴"
             min="1e-12"
             step="0.000001"
             value={areaMomentOfInertiaM4}
-            onChange={(event) => setAreaMomentOfInertiaM4(event.target.value)}
+            onValueChange={setAreaMomentOfInertiaM4}
           />
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="length"
             label="Unsupported length"
-            unit="m"
+            canonicalUnit="m"
             min="0.001"
             step="0.1"
             value={unsupportedLengthM}
-            onChange={(event) => setUnsupportedLengthM(event.target.value)}
+            onValueChange={setUnsupportedLengthM}
           />
           <ToolNumberField
             id="k-factor"
@@ -102,14 +105,14 @@ export default function ColumnBucklingCalculatorPage() {
             value={effectiveLengthFactor}
             onChange={(event) => setEffectiveLengthFactor(event.target.value)}
           />
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="axial-load"
             label="Applied axial compression"
-            unit="kN"
+            canonicalUnit="kN"
             min="0.001"
             step="10"
             value={axialLoadKn}
-            onChange={(event) => setAxialLoadKn(event.target.value)}
+            onValueChange={setAxialLoadKn}
           />
         </FieldGroup>
         <ToolError message={error} />
@@ -119,13 +122,12 @@ export default function ColumnBucklingCalculatorPage() {
             <ToolMetrics>
               <ToolMetric
                 label="Euler critical load"
-                value={`${format(result.criticalLoadKn, 1)} kN`}
-                detail={`${format(result.criticalLoadN, 0)} N`}
+                value={`${displayUnits.format(result.criticalLoadKn, "kN", 1)}`}
                 icon={ArrowDownToLine}
               />
               <ToolMetric
                 label="Effective length"
-                value={`${format(result.effectiveLengthM, 2)} m`}
+                value={`${displayUnits.format(result.effectiveLengthM, "m", 2)}`}
                 detail={`K = ${format(result.effectiveLengthFactor, 2)}`}
                 icon={Ruler}
               />

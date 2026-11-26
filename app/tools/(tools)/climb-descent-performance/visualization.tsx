@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import type {
   ClimbPerformanceResult,
   GlidePerformanceResult,
@@ -57,6 +59,7 @@ type TooltipPayload<T> = Array<{
 }>;
 
 function ClimbPathTooltip({ active, payload }: { active?: boolean; payload?: TooltipPayload<ClimbGeometryPoint> }) {
+  const units = useToolUnits();
   const point = payload?.[0]?.payload;
 
   if (!active || !point) {
@@ -65,13 +68,17 @@ function ClimbPathTooltip({ active, payload }: { active?: boolean; payload?: Too
 
   return (
     <ChartHoverTooltip
-      lines={[`Distance ${point.distanceKm.toFixed(2)} km`, `Altitude ${point.climbAltitude.toFixed(0)} m`]}
+      lines={[
+        `Distance ${units.format(point.distanceKm, "km", 2)}`,
+        `Altitude ${units.format(point.climbAltitude, "m", 0)}`,
+      ]}
       title="Climb path"
     />
   );
 }
 
 function GlidePathTooltip({ active, payload }: { active?: boolean; payload?: TooltipPayload<GlideGeometryPoint> }) {
+  const units = useToolUnits();
   const point = payload?.[0]?.payload;
 
   if (!active || !point) {
@@ -80,13 +87,17 @@ function GlidePathTooltip({ active, payload }: { active?: boolean; payload?: Too
 
   return (
     <ChartHoverTooltip
-      lines={[`Distance ${point.distanceKm.toFixed(2)} km`, `Altitude ${point.glideAltitude.toFixed(0)} m`]}
+      lines={[
+        `Distance ${units.format(point.distanceKm, "km", 2)}`,
+        `Altitude ${units.format(point.glideAltitude, "m", 0)}`,
+      ]}
       title="Glide path"
     />
   );
 }
 
 function RateTooltip({ active, payload }: { active?: boolean; payload?: TooltipPayload<RatePoint> }) {
+  const units = useToolUnits();
   const point = payload?.[0]?.payload;
 
   if (!active || !point) {
@@ -95,13 +106,14 @@ function RateTooltip({ active, payload }: { active?: boolean; payload?: TooltipP
 
   return (
     <ChartHoverTooltip
-      lines={[`Airspeed ${point.speed.toFixed(1)} m/s`, `ROC ${point.rate.toFixed(2)} m/s`]}
+      lines={[`Airspeed ${units.format(point.speed, "m/s", 1)}`, `ROC ${units.format(point.rate, "m/s", 2)}`]}
       title={point.isCurrent ? "Current climb point" : "Rate of climb"}
     />
   );
 }
 
 export function ClimbDescentVisualization({ climb, glide, timeToClimb }: ClimbDescentVisualizationProps) {
+  const units = useToolUnits();
   const currentSpeed = Number(climb.trueAirspeedMps.toFixed(1));
   const currentRate = Number(climb.rateOfClimbMps.toFixed(2));
   const rawSensitivityData: RatePoint[] = Array.from({ length: 42 }, (_, index) => {
@@ -158,7 +170,7 @@ export function ClimbDescentVisualization({ climb, glide, timeToClimb }: ClimbDe
               <div className="flex flex-wrap items-baseline justify-between gap-3 text-sm">
                 <p className="text-foreground font-semibold">Climb path</p>
                 <p className="text-muted-foreground">
-                  endpoint {climbDistanceKm.toFixed(2)} km, {timeToClimb.altitudeGainM.toFixed(0)} m
+                  endpoint {units.format(climbDistanceKm, "km", 2)}, {units.format(timeToClimb.altitudeGainM, "m", 0)}
                 </p>
               </div>
 
@@ -180,9 +192,11 @@ export function ClimbDescentVisualization({ climb, glide, timeToClimb }: ClimbDe
                       tickLine={false}
                       axisLine={false}
                       tickMargin={10}
-                      tickFormatter={(value) => Number(value).toFixed(1)}
+                      tickFormatter={(value) =>
+                        units.value(Number(value), "km").toLocaleString("en-US", { maximumFractionDigits: 1 })
+                      }
                       label={{
-                        value: "Horizontal distance (km)",
+                        value: `Horizontal distance (${units.unit("km")})`,
                         position: "insideBottom",
                         offset: -14,
                         fill: "var(--muted-foreground)",
@@ -195,9 +209,11 @@ export function ClimbDescentVisualization({ climb, glide, timeToClimb }: ClimbDe
                       axisLine={false}
                       tickMargin={8}
                       width={52}
-                      tickFormatter={(value) => Number(value).toFixed(0)}
+                      tickFormatter={(value) =>
+                        units.value(Number(value), "m").toLocaleString("en-US", { maximumFractionDigits: 1 })
+                      }
                       label={{
-                        value: "Altitude (m)",
+                        value: `Altitude (${units.unit("m")})`,
                         angle: -90,
                         position: "insideLeft",
                         offset: 4,
@@ -235,7 +251,7 @@ export function ClimbDescentVisualization({ climb, glide, timeToClimb }: ClimbDe
                 <div>
                   <div className="text-muted-foreground text-xs">Rate of climb</div>
                   <div className="text-foreground mt-1 font-semibold">
-                    {climb.rateOfClimbMps.toFixed(2)} m/s · {climb.rateOfClimbFpm.toFixed(0)} ft/min
+                    {units.format(climb.rateOfClimbMps, "m/s", 2)} · {climb.rateOfClimbFpm.toFixed(0)} ft/min
                   </div>
                 </div>
                 <div>
@@ -248,7 +264,9 @@ export function ClimbDescentVisualization({ climb, glide, timeToClimb }: ClimbDe
             <div className="min-w-0 space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-3 text-sm">
                 <p className="text-foreground font-semibold">Glide path</p>
-                <p className="text-muted-foreground">touchdown {glide.glideDistanceKm.toFixed(2)} km from start</p>
+                <p className="text-muted-foreground">
+                  touchdown {units.format(glide.glideDistanceKm, "km", 2)} from start
+                </p>
               </div>
 
               <div className="relative min-w-0">
@@ -269,9 +287,11 @@ export function ClimbDescentVisualization({ climb, glide, timeToClimb }: ClimbDe
                       tickLine={false}
                       axisLine={false}
                       tickMargin={10}
-                      tickFormatter={(value) => Number(value).toFixed(0)}
+                      tickFormatter={(value) =>
+                        units.value(Number(value), "km").toLocaleString("en-US", { maximumFractionDigits: 1 })
+                      }
                       label={{
-                        value: "Horizontal distance (km)",
+                        value: `Horizontal distance (${units.unit("km")})`,
                         position: "insideBottom",
                         offset: -14,
                         fill: "var(--muted-foreground)",
@@ -284,9 +304,11 @@ export function ClimbDescentVisualization({ climb, glide, timeToClimb }: ClimbDe
                       axisLine={false}
                       tickMargin={8}
                       width={52}
-                      tickFormatter={(value) => Number(value).toFixed(0)}
+                      tickFormatter={(value) =>
+                        units.value(Number(value), "m").toLocaleString("en-US", { maximumFractionDigits: 1 })
+                      }
                       label={{
-                        value: "Altitude (m)",
+                        value: `Altitude (${units.unit("m")})`,
                         angle: -90,
                         position: "insideLeft",
                         offset: 4,
@@ -326,7 +348,7 @@ export function ClimbDescentVisualization({ climb, glide, timeToClimb }: ClimbDe
                   <div className="text-foreground mt-1 font-semibold">
                     {glide.sinkRateMps === null
                       ? "N/A"
-                      : `${glide.sinkRateMps.toFixed(2)} m/s · ${glide.sinkRateFpm?.toFixed(0) ?? "N/A"} ft/min`}
+                      : `${units.format(glide.sinkRateMps, "m/s", 2)} · ${glide.sinkRateFpm?.toFixed(0) ?? "N/A"} ft/min`}
                   </div>
                 </div>
                 <div>
@@ -341,7 +363,7 @@ export function ClimbDescentVisualization({ climb, glide, timeToClimb }: ClimbDe
         <section className="min-w-0 space-y-3 border-t pt-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <h3 className="text-foreground text-sm font-semibold">Rate of climb sensitivity</h3>
-            <p className="text-muted-foreground text-sm">Current speed {currentSpeed.toFixed(1)} m/s</p>
+            <p className="text-muted-foreground text-sm">Current speed {units.format(currentSpeed, "m/s", 1)}</p>
           </div>
 
           <div className="relative min-w-0">
@@ -362,15 +384,20 @@ export function ClimbDescentVisualization({ climb, glide, timeToClimb }: ClimbDe
                   tickLine={false}
                   axisLine={false}
                   tickMargin={10}
-                  label={{ value: "Airspeed (m/s)", position: "insideBottom", offset: -10 }}
+                  label={{ value: `Airspeed (${units.unit("m/s")})`, position: "insideBottom", offset: -10 }}
+                  tickFormatter={(value) =>
+                    units.value(Number(value), "m/s").toLocaleString("en-US", { maximumFractionDigits: 1 })
+                  }
                 />
                 <YAxis
                   tickLine={false}
                   axisLine={false}
                   width={48}
-                  tickFormatter={(value) => `${Number(value).toFixed(0)}`}
+                  tickFormatter={(value) =>
+                    units.value(Number(value), "m/s").toLocaleString("en-US", { maximumFractionDigits: 1 })
+                  }
                   label={{
-                    value: "ROC (m/s)",
+                    value: `ROC (${units.unit("m/s")})`,
                     angle: -90,
                     position: "insideLeft",
                     offset: 4,

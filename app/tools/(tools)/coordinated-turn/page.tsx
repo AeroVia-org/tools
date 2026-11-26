@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { Activity, Gauge, RotateCcw } from "lucide-react";
 
 import { calculateCoordinatedTurn } from "@packages/backend/tools/logic/coordinated-turn";
@@ -26,6 +28,7 @@ const inputs = [
 ];
 
 export default function CoordinatedTurnCalculatorPage() {
+  const units = useToolUnits();
   const { fields, result, error } = useNumericToolForm({
     inputs,
     calculate: (values) => calculateCoordinatedTurn(values.trueAirspeedKt, values.bankAngleDeg),
@@ -43,8 +46,8 @@ export default function CoordinatedTurnCalculatorPage() {
             <ToolMetrics>
               <ToolMetric
                 label="Turn radius"
-                value={`${format(result.turnRadiusFt, 0)} ft`}
-                detail={`${format(result.turnRadiusM, 0)} m`}
+                value={`${units.format(result.turnRadiusFt, "ft", 0)}`}
+                detail={units.format(result.turnRadiusM, "m", 0, units.unitSystem === "imperial" ? "m" : "ft")}
                 icon={RotateCcw}
               />
               <ToolMetric
@@ -61,10 +64,7 @@ export default function CoordinatedTurnCalculatorPage() {
               />
             </ToolMetrics>
             <div className="border-border/70 mt-6 grid gap-3 border-t pt-5 text-sm">
-              <DetailRow
-                label="True airspeed"
-                value={`${format(result.trueAirspeedKt, 0)} kt / ${format(result.trueAirspeedMps)} m/s`}
-              />
+              <DetailRow label="True airspeed" value={units.format(result.trueAirspeedKt, "kt", 1)} />
               <DetailRow label="Standard-rate bank" value={`${format(result.standardRateBankAngleDeg, 1)} deg`} />
               <DetailRow label="360 deg turn" value={`${format(result.timeFor360Seconds, 1)} s`} />
             </div>

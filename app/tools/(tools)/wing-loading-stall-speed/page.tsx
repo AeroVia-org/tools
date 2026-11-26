@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { Gauge, Plane, Scale } from "lucide-react";
 
 import { calculateWingLoadingStallSpeed } from "@packages/backend/tools/logic/wing-loading-stall-speed";
@@ -29,6 +31,7 @@ const inputs = [
 ];
 
 export default function WingLoadingStallSpeedPage() {
+  const units = useToolUnits();
   const { fields, result, error } = useNumericToolForm({
     inputs,
     calculate: (values) =>
@@ -53,7 +56,7 @@ export default function WingLoadingStallSpeedPage() {
           <>
             <ToolVisual
               title="Wing loading to stall margin"
-              label={`W/S ${format(result.wingLoadingNm2, 0)} N/m2`}
+              label={`W/S ${units.format(result.wingLoadingNm2, "N/m2", 0)}`}
               description="At the stall boundary, maximum lift equals weight; added speed reduces the required lift coefficient."
             >
               <WingLoadingStallSpeedVisualization result={result} />
@@ -63,19 +66,19 @@ export default function WingLoadingStallSpeedPage() {
             <ToolMetrics>
               <ToolMetric
                 label="Stall speed"
-                value={`${format(result.stallSpeedMps)} m/s`}
-                detail={`${format(result.stallSpeedKt, 1)} kt at CLmax`}
+                value={`${units.format(result.stallSpeedMps, "m/s", 2)}`}
+                detail={`${units.format(result.stallSpeedKt, "kt", 1)} at CLmax`}
                 icon={Gauge}
               />
               <ToolMetric
                 label="Wing loading"
-                value={`${format(result.wingLoadingNm2)} N/m2`}
-                detail={`${format(result.wingLoadingKgM2, 1)} kg/m2 mass loading`}
+                value={`${units.format(result.wingLoadingNm2, "N/m2", 2)}`}
+                detail={`${units.format(result.wingLoadingKgM2, "kg/m2", 1)} mass loading`}
                 icon={Scale}
               />
               <ToolMetric
                 label="Operating speed"
-                value={`${format(result.operatingSpeedMps)} m/s`}
+                value={`${units.format(result.operatingSpeedMps, "m/s", 2)}`}
                 detail={`${format(result.speedFactor)} x stall speed`}
                 icon={Plane}
               />

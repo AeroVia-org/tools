@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+import { ToolCanonicalNumberField, convertToolInput } from "../../components/tool-canonical-number-field";
 import { Clock3, Gauge, Globe2, Orbit, Satellite } from "lucide-react";
 import { useState } from "react";
 
@@ -100,7 +102,7 @@ function calculateCircularOrbitState(values: {
     if (altitudeKm < 0) {
       return {
         results: null,
-        error: `Distance from center cannot be smaller than ${selectedBodyName}'s radius (${formatNumber(selectedRadiusKm, 1)} km).`,
+        error: `Distance from center cannot be smaller than ${selectedBodyName}'s radius (${formatNumber(values.altitudeUnit === "mi" ? MtoMi(KmtoM(selectedRadiusKm)) : selectedRadiusKm, 1)} ${values.altitudeUnit}).`,
         selectedRadiusKm,
       };
     }
@@ -122,8 +124,11 @@ function calculateCircularOrbitState(values: {
 }
 
 export default function OrbitalCalculatorPage() {
-  const [inputValue, setInputValue] = useState("400");
-  const [altitudeUnit, setAltitudeUnit] = useState<AltitudeUnit>("km");
+  const displayUnits = useToolUnits();
+  const [inputValue, setInputValue] = useState(() =>
+    String(Number(displayUnits.value(400, "km", undefined).toPrecision(12))),
+  );
+  const [altitudeUnit, setAltitudeUnit] = useState<AltitudeUnit>(() => displayUnits.unit("km") as AltitudeUnit);
   const [inputType, setInputType] = useState<InputType>("altitude");
   const [bodySelection, setBodySelection] = useState<BodySelection>("earth");
   const [customRadiusKm, setCustomRadiusKm] = useState("6371");
@@ -197,12 +202,12 @@ export default function OrbitalCalculatorPage() {
 
           {bodySelection === "custom" && (
             <>
-              <ToolNumberField
+              <ToolCanonicalNumberField
                 id="custom-radius"
                 label="Body radius"
-                unit="km"
+                canonicalUnit="km"
                 value={customRadiusKm}
-                onChange={(event) => setCustomRadiusKm(event.target.value)}
+                onValueChange={setCustomRadiusKm}
               />
               <ToolNumberField
                 id="custom-mu"
@@ -221,7 +226,11 @@ export default function OrbitalCalculatorPage() {
             onChange={(event) => setInputValue(event.target.value)}
             unit={altitudeUnit}
             units={altitudeUnitOptions}
-            onUnitChange={(unit) => setAltitudeUnit(unit as AltitudeUnit)}
+            onUnitChange={(unit) => {
+              if (!unit) return;
+              setInputValue((current) => convertToolInput(current, altitudeUnit, unit));
+              setAltitudeUnit(unit as AltitudeUnit);
+            }}
           />
         </FieldGroup>
 
@@ -233,27 +242,26 @@ export default function OrbitalCalculatorPage() {
             <ToolMetrics>
               <ToolMetric
                 label="Orbital velocity"
-                value={`${MStoKMS(results.velocityMs).toFixed(3)} km/s`}
-                detail={`${MtoMi(results.velocityMs).toFixed(3)} mi/s`}
+                value={`${displayUnits.format(MStoKMS(results.velocityMs), "km/s", 3)}`}
                 icon={Gauge}
               />
               <ToolMetric label="Orbital period" value={formatPeriod(results.periodS)} icon={Clock3} />
               <ToolMetric
                 label="Orbit size"
-                value={`${formatNumber(results.altitudeKm, 1)} km`}
-                detail={`${formatNumber(results.orbitalRadiusKm, 1)} km radius`}
+                value={`${displayUnits.format(results.altitudeKm, "km", 1, altitudeUnit)}`}
+                detail={`${displayUnits.format(results.orbitalRadiusKm, "km", 1, altitudeUnit)} radius`}
                 icon={Satellite}
               />
               <ToolMetric
                 label="Escape velocity"
-                value={`${MStoKMS(results.escapeVelocityMs).toFixed(3)} km/s`}
+                value={`${displayUnits.format(MStoKMS(results.escapeVelocityMs), "km/s", 3)}`}
                 detail={`${results.meanMotionRevPerDay.toFixed(3)} rev/day`}
                 icon={Orbit}
               />
               <ToolMetric
                 label="Central body"
                 value={results.body.name}
-                detail={`R ${formatNumber(results.body.radiusKm, 1)} km`}
+                detail={`R ${displayUnits.format(results.body.radiusKm, "km", 1, altitudeUnit)}`}
                 icon={Globe2}
               />
             </ToolMetrics>
@@ -265,10 +273,10 @@ export default function OrbitalCalculatorPage() {
         {results ? (
           <ToolVisual
             title="Circular orbit geometry"
-            label={`${formatNumber(results.altitudeKm, 0)} km altitude`}
+            label={`${displayUnits.format(results.altitudeKm, "km", 0, altitudeUnit)} altitude`}
             description="Orbital speed and period follow from the selected body's gravity and the orbit radius."
           >
-            <Visualization orbitalResult={results} />
+            <Visualization orbitalResult={results} altitudeUnit={altitudeUnit} />
           </ToolVisual>
         ) : (
           <ToolEmpty>Correct the inputs to restore the circular orbit.</ToolEmpty>

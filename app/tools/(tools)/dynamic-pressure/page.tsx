@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { Gauge, Wind } from "lucide-react";
 
 import { calculateDynamicPressure } from "@packages/backend/tools/logic/dynamic-pressure";
@@ -26,6 +28,7 @@ const inputs = [
 ];
 
 export default function DynamicPressureCalculatorPage() {
+  const units = useToolUnits();
   const { fields, result, error } = useNumericToolForm({
     inputs,
     calculate: (values) =>
@@ -44,14 +47,14 @@ export default function DynamicPressureCalculatorPage() {
             <ToolMetrics>
               <ToolMetric
                 label="Dynamic pressure"
-                value={`${format(result.dynamicPressureKpa, 3)} kPa`}
-                detail={`${format(result.dynamicPressurePa, 1)} Pa · ${format(result.dynamicPressurePsf)} psf`}
+                value={`${units.format(result.dynamicPressureKpa, "kPa", 3)}`}
+                detail={`${units.format(result.dynamicPressurePa, "Pa", 1)} · ${units.format(result.dynamicPressurePsf, "psf", 2)}`}
                 icon={Gauge}
               />
               <ToolMetric
                 label="Equivalent airspeed"
-                value={`${format(result.equivalentAirspeedMps)} m/s`}
-                detail={`${format(result.equivalentAirspeedKt, 1)} kt · density ratio ${format(result.densityRatioToSeaLevel, 3)}`}
+                value={`${units.format(result.equivalentAirspeedMps, "m/s", 2)}`}
+                detail={`${units.format(result.equivalentAirspeedKt, "kt", 1)} · density ratio ${format(result.densityRatioToSeaLevel, 3)}`}
                 icon={Wind}
               />
             </ToolMetrics>

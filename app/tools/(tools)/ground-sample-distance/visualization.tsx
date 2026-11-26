@@ -1,12 +1,8 @@
+import { useToolUnits } from "../../components/use-tool-units";
 import type { GroundSampleDistanceResult } from "@packages/backend/tools/logic/ground-sample-distance";
 
-const format = (value: number, digits = 2) =>
-  new Intl.NumberFormat("en-US", {
-    maximumFractionDigits: digits,
-    minimumFractionDigits: digits,
-  }).format(value);
-
 export default function Visualization({ result }: { result: GroundSampleDistanceResult }) {
+  const displayUnits = useToolUnits();
   const cellSizeM = result.gsdCmPerPixel / 100;
 
   return (
@@ -15,7 +11,9 @@ export default function Visualization({ result }: { result: GroundSampleDistance
         <div>
           <div>
             <p className="text-foreground text-sm font-semibold">Nadir imaging footprint</p>
-            <p className="text-muted-foreground mt-1 text-sm">{format(result.gsdCmPerPixel, 2)} cm/pixel</p>
+            <p className="text-muted-foreground mt-1 text-sm">
+              {displayUnits.format(result.gsdCmPerPixel, "cm/px", 2)}
+            </p>
           </div>
 
           <svg viewBox="0 0 340 260" className="mt-3 h-64 w-full" role="img" aria-label="Aerial imaging footprint">
@@ -45,15 +43,15 @@ export default function Visualization({ result }: { result: GroundSampleDistance
           <div className="mt-3 grid grid-cols-3 gap-3 text-xs">
             <div>
               <span className="text-muted-foreground">altitude</span>
-              <p className="text-foreground font-semibold">{format(result.altitudeM, 0)} m</p>
+              <p className="text-foreground font-semibold">{displayUnits.format(result.altitudeM, "m", 0)}</p>
             </div>
             <div>
               <span className="text-muted-foreground">width</span>
-              <p className="text-foreground font-semibold">{format(result.footprintWidthM, 1)} m</p>
+              <p className="text-foreground font-semibold">{displayUnits.format(result.footprintWidthM, "m", 1)}</p>
             </div>
             <div>
               <span className="text-muted-foreground">height</span>
-              <p className="text-foreground font-semibold">{format(result.footprintHeightM, 1)} m</p>
+              <p className="text-foreground font-semibold">{displayUnits.format(result.footprintHeightM, "m", 1)}</p>
             </div>
           </div>
         </div>
@@ -62,8 +60,9 @@ export default function Visualization({ result }: { result: GroundSampleDistance
           <div className="mb-3">
             <p className="text-foreground text-sm font-semibold">One pixel on the ground</p>
             <p className="text-muted-foreground mt-1 text-sm">
-              {format(result.gsdCmPerPixel, 2)} cm per pixel across a {format(result.footprintWidthM, 1)} x{" "}
-              {format(result.footprintHeightM, 1)} m footprint
+              {displayUnits.format(result.gsdCmPerPixel, "cm/px", 2)} across a{" "}
+              {displayUnits.format(result.footprintWidthM, "m", 1)} x{" "}
+              {displayUnits.format(result.footprintHeightM, "m", 1)} footprint
             </p>
           </div>
           <svg aria-label="Ground sample pixel grid" className="h-56 w-full" role="img" viewBox="0 0 340 250">
@@ -83,15 +82,17 @@ export default function Visualization({ result }: { result: GroundSampleDistance
             />
             <path d="M 128 126 H 170" className="stroke-primary" strokeWidth="2" />
             <text x="149" y="144" textAnchor="middle" className="fill-muted-foreground text-[11px]">
-              {format(cellSizeM, 3)} m
+              {displayUnits.format(cellSizeM, "m", 3)}
             </text>
             <text x="170" y="230" textAnchor="middle" className="fill-muted-foreground text-[12px]">
-              footprint area {format(result.footprintAreaHectares, 3)} ha
+              footprint area {displayUnits.format(result.footprintAreaHectares, "ha", 3)}
             </text>
           </svg>
           <div className="mt-3">
             <span className="text-muted-foreground text-xs">swath diagonal</span>
-            <p className="text-foreground text-lg font-semibold">{format(result.swathDiagonalM, 1)} m</p>
+            <p className="text-foreground text-lg font-semibold">
+              {displayUnits.format(result.swathDiagonalM, "m", 1)}
+            </p>
             <p className="text-muted-foreground text-xs">Nadir, flat-ground estimate</p>
           </div>
         </div>

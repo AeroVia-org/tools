@@ -1,3 +1,6 @@
+"use client";
+
+import { useToolUnits } from "../../components/use-tool-units";
 import type { ServiceCeilingEstimatorResult } from "@packages/backend/tools/logic/service-ceiling-estimator";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@packages/ui/components/ui/chart";
 import { Plane } from "lucide-react";
@@ -41,6 +44,7 @@ function buildDatum(result: ServiceCeilingEstimatorResult, altitudeM: number, la
 }
 
 function CeilingTooltip({ active, payload }: { active?: boolean; payload?: CeilingTooltipPayload }) {
+  const units = useToolUnits();
   const point = payload?.[0]?.payload;
 
   if (!active || !point) {
@@ -50,15 +54,16 @@ function CeilingTooltip({ active, payload }: { active?: boolean; payload?: Ceili
   return (
     <div className="border-border/70 bg-background pointer-events-none min-w-44 rounded-md border px-3 py-2 text-xs shadow-lg">
       <p className="text-foreground font-semibold">{point.label}</p>
-      <p className="text-foreground mt-1 font-semibold tabular-nums">{format(point.climbRateMps, 2)} m/s</p>
+      <p className="text-foreground mt-1 font-semibold tabular-nums">{units.format(point.climbRateMps, "m/s", 2)}</p>
       <p className="text-muted-foreground mt-1">
-        {format(point.climbRateFpm, 0)} ft/min at {format(point.altitudeFt, 0)} ft
+        {format(point.climbRateFpm, 0)} ft/min at {units.format(point.altitudeFt, "ft", 0)}
       </p>
     </div>
   );
 }
 
 export default function ServiceCeilingEstimatorVisualization({ result }: { result: ServiceCeilingEstimatorResult }) {
+  const units = useToolUnits();
   const maxAltitudeM = result.absoluteCeilingM * 1.08;
   const altitudeStepM = maxAltitudeM / 48;
   const sampledAltitudes = Array.from({ length: 49 }, (_, index) => index * altitudeStepM);
@@ -144,8 +149,10 @@ export default function ServiceCeilingEstimatorVisualization({ result }: { resul
             tickLine={false}
             axisLine={false}
             tickMargin={10}
-            tickFormatter={(value) => format(Number(value) / 1000, 1)}
-            label={{ value: "Altitude (km)", position: "insideBottom", offset: -16 }}
+            tickFormatter={(value) =>
+              units.value(Number(value) / 1000, "km").toLocaleString("en-US", { maximumFractionDigits: 1 })
+            }
+            label={{ value: `Altitude (${units.unit("km")})`, position: "insideBottom", offset: -16 }}
           />
           <YAxis
             dataKey="climbRateMps"
@@ -154,8 +161,10 @@ export default function ServiceCeilingEstimatorVisualization({ result }: { resul
             tickLine={false}
             axisLine={false}
             width={56}
-            tickFormatter={(value) => format(Number(value), 1)}
-            label={{ value: "ROC (m/s)", angle: -90, position: "insideLeft" }}
+            tickFormatter={(value) =>
+              units.value(Number(value), "m/s").toLocaleString("en-US", { maximumFractionDigits: 1 })
+            }
+            label={{ value: `ROC (${units.unit("m/s")})`, angle: -90, position: "insideLeft" }}
           />
           <ChartTooltip
             content={<CeilingTooltip />}

@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+import { ToolCanonicalNumberField } from "../../components/tool-canonical-number-field";
 import { ArrowDownToLine, ChartSpline, Scale } from "lucide-react";
 import { useState } from "react";
 
@@ -16,15 +18,11 @@ import {
   ToolError,
   ToolMetric,
   ToolMetrics,
-  ToolNumberField,
   ToolOutput,
   ToolPage,
   ToolVisual,
 } from "../../components/tool-page";
 import Visualization from "./visualization";
-
-const format = (value: number, digits = 2) =>
-  new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
 
 function calculateBeamState(values: {
   loadCase: BeamLoadCase;
@@ -70,6 +68,7 @@ function calculateBeamState(values: {
 }
 
 export default function BeamBendingDeflectionPage() {
+  const displayUnits = useToolUnits();
   const [loadCase, setLoadCase] = useState<BeamLoadCase>("center-point-load");
   const [elasticModulusGpa, setElasticModulusGpa] = useState("200");
   const [areaMomentOfInertiaM4, setAreaMomentOfInertiaM4] = useState("0.000001");
@@ -104,52 +103,52 @@ export default function BeamBendingDeflectionPage() {
               <ToggleGroupItem value="uniform-load">Uniform load</ToggleGroupItem>
             </ToggleGroup>
           </Field>
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="elastic-modulus"
             label="Elastic modulus"
-            unit="GPa"
+            canonicalUnit="GPa"
             min="0.001"
             step="1"
             value={elasticModulusGpa}
-            onChange={(event) => setElasticModulusGpa(event.target.value)}
+            onValueChange={setElasticModulusGpa}
           />
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="inertia"
             label="Area moment of inertia"
-            unit="m⁴"
+            canonicalUnit="m⁴"
             min="1e-12"
             step="0.000001"
             value={areaMomentOfInertiaM4}
-            onChange={(event) => setAreaMomentOfInertiaM4(event.target.value)}
+            onValueChange={setAreaMomentOfInertiaM4}
           />
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="span"
             label="Span"
-            unit="m"
+            canonicalUnit="m"
             min="0.001"
             step="0.1"
             value={spanM}
-            onChange={(event) => setSpanM(event.target.value)}
+            onValueChange={setSpanM}
           />
           {loadCase === "center-point-load" ? (
-            <ToolNumberField
+            <ToolCanonicalNumberField
               id="point-load"
               label="Point load"
-              unit="N"
+              canonicalUnit="N"
               min="0.001"
               step="100"
               value={pointLoadN}
-              onChange={(event) => setPointLoadN(event.target.value)}
+              onValueChange={setPointLoadN}
             />
           ) : (
-            <ToolNumberField
+            <ToolCanonicalNumberField
               id="uniform-load"
               label="Uniform load"
-              unit="N/m"
+              canonicalUnit="N/m"
               min="0.001"
               step="100"
               value={uniformLoadNPerM}
-              onChange={(event) => setUniformLoadNPerM(event.target.value)}
+              onValueChange={setUniformLoadNPerM}
             />
           )}
         </FieldGroup>
@@ -162,16 +161,20 @@ export default function BeamBendingDeflectionPage() {
             <ToolMetrics>
               <ToolMetric
                 label="Maximum deflection"
-                value={`${format(result.maxDeflectionMm, 3)} mm`}
-                detail={`${format(result.maxDeflectionM, 6)} m`}
+                value={`${displayUnits.format(result.maxDeflectionMm, "mm", 3)}`}
+                detail={`${displayUnits.format(result.maxDeflectionM, "m", 6)}`}
                 icon={ArrowDownToLine}
               />
               <ToolMetric
                 label="Peak moment"
-                value={`${format(result.maxMomentNm / 1000, 3)} kN·m`}
+                value={displayUnits.format(result.maxMomentNm / 1000, "kN m", 3)}
                 icon={ChartSpline}
               />
-              <ToolMetric label="Peak shear" value={`${format(result.maxShearN / 1000, 3)} kN`} icon={Scale} />
+              <ToolMetric
+                label="Peak shear"
+                value={`${displayUnits.format(result.maxShearN / 1000, "kN", 3)}`}
+                icon={Scale}
+              />
             </ToolMetrics>
           </>
         )}

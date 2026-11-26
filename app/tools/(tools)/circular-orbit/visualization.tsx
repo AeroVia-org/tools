@@ -1,5 +1,6 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
 import { useState } from "react";
 import { OrbitalResult } from "@packages/backend/tools/logic/circular-orbit";
 
@@ -11,6 +12,7 @@ type DetailPoint = {
 };
 
 interface OrbitalVisualizationProps {
+  altitudeUnit: string;
   orbitalResult: OrbitalResult | null;
   height?: number;
 }
@@ -28,10 +30,6 @@ function formatPeriod(seconds: number): string {
     : `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-function formatNumber(value: number, decimals = 1): string {
-  return value.toLocaleString(undefined, { maximumFractionDigits: decimals, minimumFractionDigits: decimals });
-}
-
 function tooltipPosition(point: DetailPoint) {
   const width = 172;
   const height = 112;
@@ -42,7 +40,8 @@ function tooltipPosition(point: DetailPoint) {
   return { left, top, width };
 }
 
-export default function OrbitalVisualization({ orbitalResult, height = 360 }: OrbitalVisualizationProps) {
+export default function OrbitalVisualization({ orbitalResult, altitudeUnit, height = 360 }: OrbitalVisualizationProps) {
+  const displayUnits = useToolUnits();
   const [activePoint, setActivePoint] = useState<DetailPoint | null>(null);
 
   if (!orbitalResult) {
@@ -72,9 +71,9 @@ export default function OrbitalVisualization({ orbitalResult, height = 360 }: Or
     x: satelliteX,
     y: satelliteY,
     rows: [
-      ["Altitude", `${formatNumber(orbitalResult.altitudeKm)} km`],
-      ["Radius", `${formatNumber(orbitalResult.orbitalRadiusKm)} km`],
-      ["Velocity", `${(orbitalResult.velocityMs / 1000).toFixed(3)} km/s`],
+      ["Altitude", `${displayUnits.format(orbitalResult.altitudeKm, "km", 2, altitudeUnit)}`],
+      ["Radius", `${displayUnits.format(orbitalResult.orbitalRadiusKm, "km", 2, altitudeUnit)}`],
+      ["Velocity", `${displayUnits.format(orbitalResult.velocityMs / 1000, "km/s", 3)}`],
       ["Period", formatPeriod(orbitalResult.periodS)],
     ],
   };
@@ -84,9 +83,9 @@ export default function OrbitalVisualization({ orbitalResult, height = 360 }: Or
     x: centerX,
     y: centerY,
     rows: [
-      ["Radius", `${formatNumber(orbitalResult.body.radiusKm)} km`],
+      ["Radius", `${displayUnits.format(orbitalResult.body.radiusKm, "km", 2, altitudeUnit)}`],
       ["μ", `${orbitalResult.body.gravitationalParameterM3S2.toExponential(4)} m³/s²`],
-      ["Escape here", `${(orbitalResult.escapeVelocityMs / 1000).toFixed(3)} km/s`],
+      ["Escape here", `${displayUnits.format(orbitalResult.escapeVelocityMs / 1000, "km/s", 3)}`],
     ],
   };
 
@@ -99,7 +98,7 @@ export default function OrbitalVisualization({ orbitalResult, height = 360 }: Or
       <div className="relative min-w-0">
         <svg
           viewBox="0 0 520 360"
-          className="bg-default aspect-[13/9] h-auto w-full max-w-full min-w-0 rounded-md"
+          className="bg-background aspect-[13/9] h-auto w-full max-w-full min-w-0 rounded-md"
           style={{ maxHeight: height }}
           role="img"
           aria-label={`Circular orbit around ${orbitalResult.body.name}`}

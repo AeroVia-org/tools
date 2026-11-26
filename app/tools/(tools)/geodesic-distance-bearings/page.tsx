@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { Compass, MapPinned, Route } from "lucide-react";
 
 import { calculateGeodesicDistanceBearings } from "@packages/backend/tools/logic/geodesic-distance-bearings";
@@ -29,6 +31,7 @@ const inputs = [
 ];
 
 export default function GeodesicDistanceBearingsPage() {
+  const units = useToolUnits();
   const { fields, result, error } = useNumericToolForm({
     inputs,
     calculate: (values) =>
@@ -53,7 +56,7 @@ export default function GeodesicDistanceBearingsPage() {
           <>
             <ToolVisual
               title="Great-circle route"
-              label={`${format(result.distanceKm, 0)} km`}
+              label={`${units.format(result.distanceKm, "km", 0)}`}
               description="The shortest spherical route follows a great-circle arc while the local bearing rotates along the track."
             >
               <GeodesicVisualization result={result} />
@@ -62,7 +65,7 @@ export default function GeodesicDistanceBearingsPage() {
             <ToolMetrics>
               <ToolMetric
                 label="Great-circle distance"
-                value={`${format(result.distanceKm, 2)} km`}
+                value={`${units.format(result.distanceKm, "km", 2)}`}
                 detail={`central angle ${format(result.centralAngleDeg, 3)} deg`}
                 icon={Route}
               />

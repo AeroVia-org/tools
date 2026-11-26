@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import type {
   DragPolarResult,
   PerformanceCurveResult,
@@ -46,6 +48,7 @@ function formatSpeed(value: number) {
 }
 
 function PerformanceTooltip({ active, payload }: { active?: boolean; payload?: PerformanceTooltipPayload }) {
+  const units = useToolUnits();
   const point = payload?.[0]?.payload;
 
   if (!active || !point) {
@@ -58,7 +61,7 @@ function PerformanceTooltip({ active, payload }: { active?: boolean; payload?: P
       role="status"
     >
       <div className="flex items-center justify-between gap-4">
-        <p className="text-foreground font-semibold">{formatSpeed(point.speed)}</p>
+        <p className="text-foreground font-semibold">{units.format(point.speed, "m/s", 1)}</p>
         {point.isSelected && <span className="text-muted-foreground">selected</span>}
       </div>
       <div className="mt-2 grid gap-1">
@@ -70,8 +73,8 @@ function PerformanceTooltip({ active, payload }: { active?: boolean; payload?: P
             </span>
             <span className="text-foreground font-medium">
               {entry.dataKey === "drag"
-                ? `${Number(entry.value).toFixed(0)} N`
-                : `${Number(entry.value).toFixed(1)} kW`}
+                ? `${units.format(Number(entry.value), "N", 0)}`
+                : `${units.format(Number(entry.value), "kW", 1)}`}
             </span>
           </div>
         ))}
@@ -86,6 +89,7 @@ export function AircraftPerformanceVisualization({
   speedPoint,
   curve,
 }: AircraftPerformanceVisualizationProps) {
+  const units = useToolUnits();
   const sampleSpacing = curve.points.length > 1 ? curve.points[1].trueAirspeedMps - curve.points[0].trueAirspeedMps : 1;
   const selectedDatum: PerformanceChartDatum = {
     speed: Number(speedPoint.trueAirspeedMps.toFixed(2)),
@@ -136,14 +140,17 @@ export function AircraftPerformanceVisualization({
               tickLine={false}
               axisLine={false}
               tickMargin={10}
-              label={{ value: "true airspeed (m/s)", position: "insideBottom", offset: -10 }}
+              label={{ value: `true airspeed (${units.unit("m/s")})`, position: "insideBottom", offset: -10 }}
+              tickFormatter={(value) =>
+                units.value(Number(value), "m/s").toLocaleString("en-US", { maximumFractionDigits: 1 })
+              }
             />
             <YAxis
               yAxisId="drag"
               tickLine={false}
               axisLine={false}
               width={52}
-              tickFormatter={(value) => `${Number(value).toFixed(0)}`}
+              tickFormatter={(value) => units.format(Number(value), "N", 0)}
             />
             <YAxis
               yAxisId="power"
@@ -151,7 +158,7 @@ export function AircraftPerformanceVisualization({
               tickLine={false}
               axisLine={false}
               width={48}
-              tickFormatter={(value) => `${Number(value).toFixed(0)}`}
+              tickFormatter={(value) => units.format(Number(value), "kW", 0)}
             />
             <ReferenceLine
               x={optimum.minimumDragSpeedMps}

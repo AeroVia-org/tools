@@ -2,6 +2,8 @@
 
 import { Globe2, MapPin, MoveRight, Ruler } from "lucide-react";
 import { useState } from "react";
+import { convertToolInput } from "../../components/tool-canonical-number-field";
+import { useToolUnits } from "../../components/use-tool-units";
 
 import {
   degreesToDMS,
@@ -13,9 +15,7 @@ import {
   llaToEcef,
   llaToMgrs,
   llaToUtm,
-  metersToFeet,
   metersToKilometers,
-  metersToNauticalMiles,
   mgrsToLla,
   mgrsToUtm,
   nauticalMilesToMeters,
@@ -182,12 +182,15 @@ function calculateCoordinateState(values: {
 }
 
 export default function CoordinateSystemConverterPage() {
+  const displayUnits = useToolUnits();
   const [mode, setMode] = useState<ConversionMode>("lla2ecef");
   const [coordinateFormat, setCoordinateFormat] = useState<CoordinateFormat>("decimal");
   const [latDeg, setLatDeg] = useState("22.5");
   const [lonDeg, setLonDeg] = useState("47.3");
-  const [altInput, setAltInput] = useState("100");
-  const [altUnit, setAltUnit] = useState<LlaUnit>("km");
+  const [altInput, setAltInput] = useState(() =>
+    String(displayUnits.value(100, "km", displayUnits.unitSystem === "imperial" ? "ft" : "km")),
+  );
+  const [altUnit, setAltUnit] = useState<LlaUnit>(displayUnits.unitSystem === "imperial" ? "ft" : "km");
   const [latDMS, setLatDMS] = useState<DMS>({ degrees: 22, minutes: 30, seconds: 0 });
   const [lonDMS, setLonDMS] = useState<DMS>({ degrees: 47, minutes: 18, seconds: 0 });
   const [x, setX] = useState("4060758.2");
@@ -301,7 +304,10 @@ export default function CoordinateSystemConverterPage() {
                 onChange={(event) => setAltInput(event.target.value)}
                 unit={altUnit}
                 units={llaUnitOptions}
-                onUnitChange={(unit) => setAltUnit(unit as LlaUnit)}
+                onUnitChange={(unit) => {
+                  setAltInput((current) => convertToolInput(current, altUnit, unit));
+                  setAltUnit(unit as LlaUnit);
+                }}
               />
               {mode === "lla2mgrs" && (
                 <PrecisionSelect id="mgrs-precision" value={mgrsPrecision} onChange={setMgrsPrecision} />
@@ -559,6 +565,7 @@ function MgrsResult({ mgrs }: { mgrs: MGRS }) {
   );
 }
 function LlaResult({ lla }: { lla: LLA }) {
+  const displayUnits = useToolUnits();
   const latitude = degreesToDMS(lla.latDeg);
   const longitude = degreesToDMS(lla.lonDeg);
   return (
@@ -578,8 +585,8 @@ function LlaResult({ lla }: { lla: LLA }) {
       <ToolMetric
         icon={Ruler}
         label="Altitude"
-        value={`${formatNumber(lla.alt, 6)} m`}
-        detail={`${formatNumber(metersToFeet(lla.alt), 3)} ft · ${formatNumber(metersToKilometers(lla.alt), 6)} km · ${formatNumber(metersToNauticalMiles(lla.alt), 6)} nmi`}
+        value={`${displayUnits.format(lla.alt, "m", 6)}`}
+        detail={`${displayUnits.format(metersToKilometers(lla.alt), "km", 6)}`}
       />
     </ToolMetrics>
   );

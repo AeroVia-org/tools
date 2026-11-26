@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useRef } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { CameraControls, GizmoHelper, GizmoViewport, Line, Text } from "@react-three/drei";
 import type { ECEF, LLA } from "@packages/backend/tools/logic/coordinate-system-converter";
 import { llaToEcef } from "@packages/backend/tools/logic/coordinate-system-converter";
+import { CameraControls, GizmoHelper, GizmoViewport, Line, Text } from "@react-three/drei";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Suspense, useRef } from "react";
+import { useToolUnits } from "../../components/use-tool-units";
 
 type Mode = "lla2ecef" | "ecef2lla";
 
@@ -162,6 +163,7 @@ function PointMarker({ position }: { position: [number, number, number] }) {
 }
 
 export default function Visualization({ llaData, ecefData }: Omit<VisualizationProps, "mode">) {
+  const displayUnits = useToolUnits();
   const controlsRef = useRef<CameraControls | null>(null);
 
   let ecef: ECEF | null = null;
@@ -224,7 +226,7 @@ export default function Visualization({ llaData, ecefData }: Omit<VisualizationP
                 anchorX="left"
                 anchorY="middle"
               >
-                {`${(llaData.alt / 1000).toFixed(1)} km`}
+                {`${displayUnits.format(llaData.alt / 1000, "km", 1)}`}
               </Text>
             )}
           </group>

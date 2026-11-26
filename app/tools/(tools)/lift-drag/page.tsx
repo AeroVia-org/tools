@@ -1,5 +1,8 @@
 "use client";
 
+import { convertToolInput } from "../../components/tool-canonical-number-field";
+
+import { useToolUnits } from "../../components/use-tool-units";
 import {
   ArrowLeft,
   ArrowUp,
@@ -156,16 +159,27 @@ function calculateLiftDragState(values: {
 }
 
 export default function LiftDragCalculatorPage() {
-  const [velocity, setVelocity] = useState("50");
-  const [altitude, setAltitude] = useState("1000");
+  const displayUnits = useToolUnits();
+  const [velocity, setVelocity] = useState(() =>
+    String(
+      Number(displayUnits.value(50, "m/s", displayUnits.unitSystem === "imperial" ? "knot" : "m/s").toPrecision(12)),
+    ),
+  );
+  const [altitude, setAltitude] = useState(() =>
+    String(Number(displayUnits.value(1000, "m", undefined).toPrecision(12))),
+  );
   const [angleOfAttack, setAngleOfAttack] = useState("5");
-  const [wingArea, setWingArea] = useState("16");
-  const [wingSpan, setWingSpan] = useState("8");
+  const [wingArea, setWingArea] = useState(() =>
+    String(Number(displayUnits.value(16, "m2", undefined).toPrecision(12))),
+  );
+  const [wingSpan, setWingSpan] = useState(() => String(Number(displayUnits.value(8, "m", undefined).toPrecision(12))));
   const [airfoilType, setAirfoilType] = useState("naca-2412");
-  const [velocityUnit, setVelocityUnit] = useState<VelocityUnit>("m/s");
-  const [altitudeUnit, setAltitudeUnit] = useState<AltitudeUnit>("m");
-  const [areaUnit, setAreaUnit] = useState<AreaUnit>("m2");
-  const [lengthUnit, setLengthUnit] = useState<LengthUnit>("m");
+  const [velocityUnit, setVelocityUnit] = useState<VelocityUnit>(
+    () => (displayUnits.unitSystem === "imperial" ? "knot" : "m/s") as VelocityUnit,
+  );
+  const [altitudeUnit, setAltitudeUnit] = useState<AltitudeUnit>(() => displayUnits.unit("m") as AltitudeUnit);
+  const [areaUnit, setAreaUnit] = useState<AreaUnit>(() => displayUnits.unit("m2") as AreaUnit);
+  const [lengthUnit, setLengthUnit] = useState<LengthUnit>(() => displayUnits.unit("m") as LengthUnit);
   const [customClMax, setCustomClMax] = useState("1.4");
   const [customCl0, setCustomCl0] = useState("0.25");
   const [customCd0, setCustomCd0] = useState("0.006");
@@ -222,7 +236,11 @@ export default function LiftDragCalculatorPage() {
                 onChange={(event) => setVelocity(event.target.value)}
                 unit={velocityUnit}
                 units={velocityUnitOptions}
-                onUnitChange={(unit) => setVelocityUnit(unit as VelocityUnit)}
+                onUnitChange={(unit) => {
+                  if (!unit) return;
+                  setVelocity((current) => convertToolInput(current, velocityUnit, unit));
+                  setVelocityUnit(unit as VelocityUnit);
+                }}
               />
               <ToolQuantityField
                 id="lift-drag-altitude"
@@ -232,7 +250,11 @@ export default function LiftDragCalculatorPage() {
                 onChange={(event) => setAltitude(event.target.value)}
                 unit={altitudeUnit}
                 units={altitudeUnitOptions}
-                onUnitChange={(unit) => setAltitudeUnit(unit as AltitudeUnit)}
+                onUnitChange={(unit) => {
+                  if (!unit) return;
+                  setAltitude((current) => convertToolInput(current, altitudeUnit, unit));
+                  setAltitudeUnit(unit as AltitudeUnit);
+                }}
               />
               <ToolNumberField
                 id="lift-drag-angle"
@@ -255,7 +277,11 @@ export default function LiftDragCalculatorPage() {
                 onChange={(event) => setWingArea(event.target.value)}
                 unit={areaUnit}
                 units={areaUnitOptions}
-                onUnitChange={(unit) => setAreaUnit(unit as AreaUnit)}
+                onUnitChange={(unit) => {
+                  if (!unit) return;
+                  setWingArea((current) => convertToolInput(current, areaUnit, unit));
+                  setAreaUnit(unit as AreaUnit);
+                }}
               />
               <ToolQuantityField
                 id="lift-drag-span"
@@ -265,7 +291,11 @@ export default function LiftDragCalculatorPage() {
                 onChange={(event) => setWingSpan(event.target.value)}
                 unit={lengthUnit}
                 units={altitudeUnitOptions}
-                onUnitChange={(unit) => setLengthUnit(unit as LengthUnit)}
+                onUnitChange={(unit) => {
+                  if (!unit) return;
+                  setWingSpan((current) => convertToolInput(current, lengthUnit, unit));
+                  setLengthUnit(unit as LengthUnit);
+                }}
               />
             </FieldGroup>
           </ControlSection>
@@ -360,13 +390,13 @@ export default function LiftDragCalculatorPage() {
               <ToolMetric
                 icon={ArrowUp}
                 label="Lift force"
-                value={`${formatNumber(results.lift)} N`}
+                value={`${displayUnits.format(results.lift, "N", 2)}`}
                 detail={`CL ${formatNumber(results.cl, 3)}`}
               />
               <ToolMetric
                 icon={ArrowLeft}
                 label="Drag force"
-                value={`${formatNumber(results.drag)} N`}
+                value={`${displayUnits.format(results.drag, "N", 2)}`}
                 detail={`CD ${formatNumber(results.cd, 4)}`}
               />
               <ToolMetric
@@ -378,8 +408,8 @@ export default function LiftDragCalculatorPage() {
               <ToolMetric
                 icon={Gauge}
                 label="Stall speed"
-                value={`${formatNumber(results.stallSpeed)} m/s`}
-                detail={`${formatNumber(MStoKMH(results.stallSpeed))} km/h`}
+                value={`${displayUnits.format(results.stallSpeed, "m/s", 2, velocityUnit)}`}
+                detail={`${displayUnits.format(MStoKMH(results.stallSpeed), "km/h", 2)}`}
               />
               <ToolMetric
                 icon={Ruler}
@@ -398,18 +428,18 @@ export default function LiftDragCalculatorPage() {
             <div className="grid gap-4 text-sm sm:grid-cols-2">
               <InlineResult
                 label="Velocity"
-                value={`${formatNumber(results.velocity)} m/s`}
-                detail={`${formatNumber(MStoKMH(results.velocity))} km/h, ${formatNumber(MStoKnots(results.velocity))} knots`}
+                value={`${displayUnits.format(results.velocity, "m/s", 2, velocityUnit)}`}
+                detail={`${displayUnits.format(MStoKMH(results.velocity), "km/h", 2)}, ${formatNumber(MStoKnots(results.velocity))} knots`}
               />
               <InlineResult
                 label="Altitude"
-                value={`${formatNumber(results.altitude)} m`}
+                value={`${displayUnits.format(results.altitude, "m", 2, altitudeUnit)}`}
                 detail={`${formatNumber(MtoFt(results.altitude))} ft`}
               />
               <InlineResult
                 label="Air density"
-                value={`${formatNumber(results.density, 4)} kg/m3`}
-                detail={`Dynamic pressure ${formatNumber(results.dynamicPressure)} Pa`}
+                value={displayUnits.format(results.density, "kg/m3", 4)}
+                detail={`Dynamic pressure ${displayUnits.format(results.dynamicPressure, "Pa", 2)}`}
               />
               <InlineResult
                 label="Airfoil"

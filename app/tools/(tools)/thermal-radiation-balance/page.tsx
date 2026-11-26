@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { Gauge, Thermometer, Waves, Zap } from "lucide-react";
 
 import { calculateThermalRadiationBalance } from "@packages/backend/tools/logic/thermal-radiation-balance";
@@ -27,6 +29,7 @@ const inputs = [
 ];
 
 export default function ThermalRadiationBalancePage() {
+  const units = useToolUnits();
   const { fields, result, error } = useNumericToolForm({
     inputs,
     calculate: (values) =>
@@ -49,7 +52,7 @@ export default function ThermalRadiationBalancePage() {
           <>
             <ToolVisual
               title="Radiative equilibrium"
-              label={`${format(result.equilibriumTemperatureK, 1)} K`}
+              label={`${units.format(result.equilibriumTemperatureK, "K", 1)}`}
               description="Surface temperature settles where absorbed power equals emitted thermal radiation."
             >
               <ThermalRadiationBalanceVisualization result={result} />
@@ -58,14 +61,14 @@ export default function ThermalRadiationBalancePage() {
             <ToolMetrics>
               <ToolMetric
                 label="Equilibrium temperature"
-                value={`${format(result.equilibriumTemperatureK)} K`}
-                detail={`${format(result.equilibriumTemperatureC)} °C`}
+                value={`${units.format(result.equilibriumTemperatureK, "K", 2)}`}
+                detail={`${units.format(result.equilibriumTemperatureC, "°C", 2)}`}
                 icon={Thermometer}
               />
               <ToolMetric
                 label="Absorbed power"
-                value={`${format(result.absorbedPowerW)} W`}
-                detail={`${format(result.radiatingAreaM2)} m² radiating area`}
+                value={`${units.format(result.absorbedPowerW, "W", 2)}`}
+                detail={`${units.format(result.radiatingAreaM2, "m²", 2)} radiating area`}
                 icon={Zap}
               />
               <ToolMetric

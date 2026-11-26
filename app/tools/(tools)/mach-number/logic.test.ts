@@ -19,8 +19,8 @@ describe("Mach Calculator Logic", () => {
     });
 
     it("should calculate tropopause temperature correctly", () => {
-      const temp = calculateTemperature(11000);
-      expect(temp).toBeCloseTo(216.65, 2); // ISA tropopause temperature
+      const temp = calculateTemperature(11019.067832);
+      expect(temp).toBeCloseTo(216.65, 2); // USSA 1976: 11 km geopotential ≈ 11.019 km geometric
     });
 
     it("should calculate stratosphere temperature correctly", () => {

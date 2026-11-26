@@ -313,6 +313,12 @@ function clamp(value: number, min: number, max: number): number {
 
 // Main calculation function
 export function calculateAircraftWeight(inputs: AircraftWeightInputs): AircraftWeightResult {
+  if (
+    inputs.cruiseAltitude !== undefined &&
+    (!Number.isFinite(inputs.cruiseAltitude) || inputs.cruiseAltitude > 86000)
+  ) {
+    throw new Error("Aircraft performance context requires a finite geometric cruise altitude at or below 86,000 m.");
+  }
   const characteristics = AIRCRAFT_CHARACTERISTICS[inputs.aircraftType];
   const mission = MISSION_CHARACTERISTICS[inputs.missionType];
 
@@ -501,9 +507,6 @@ export function calculateAircraftWeight(inputs: AircraftWeightInputs): AircraftW
   if (inputs.thrustToWeightRatio !== undefined && inputs.thrustToWeightRatio <= 0) {
     errors.push("Thrust-to-weight ratio must be positive.");
   }
-  if (cruiseAltitude > 86000) {
-    warnings.push("Cruise altitude is above the ISA range; performance context uses the aircraft preset altitude.");
-  }
   if (wingLoading > 0 && dynamicPressure > 0 && (cruiseLiftCoefficient < 0.15 || cruiseLiftCoefficient > 1.2)) {
     warnings.push(
       `Cruise lift coefficient is ${cruiseLiftCoefficient.toFixed(2)}; check cruise speed, altitude, or wing loading.`,
@@ -664,7 +667,7 @@ export const aircraftWeightCalculatorTools: ToolManifest = {
         range: z.number().positive().optional(),
         endurance: z.number().positive().optional(),
         cruiseSpeed: z.number().positive().optional(),
-        cruiseAltitude: z.number().nonnegative().optional(),
+        cruiseAltitude: z.number().nonnegative().max(86000).optional(),
         liftToDragRatio: z.number().positive().optional(),
         specificFuelConsumption: z.number().positive().optional(),
         reserveMinutes: z.number().nonnegative().optional(),

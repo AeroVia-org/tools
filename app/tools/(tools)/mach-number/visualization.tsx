@@ -1,5 +1,6 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
 import type { MachCalculatorResult } from "@packages/backend/tools/logic/mach-number";
 
 const format = (value: number, digits = 2) =>
@@ -38,7 +39,14 @@ function isActiveRegime(regime: string, resultRegime: string) {
   return normalizedRegime === normalizedResult || (regime === "Hypersonic" && normalizedResult.includes("hypersonic"));
 }
 
-export default function Visualization({ result }: { result: MachCalculatorResult }) {
+export default function Visualization({
+  result,
+  velocityUnit,
+}: {
+  result: MachCalculatorResult;
+  velocityUnit: string;
+}) {
+  const displayUnits = useToolUnits();
   const mach = result.machNumber;
   const isSupersonic = mach >= 1;
   const machAngleDeg = isSupersonic ? (Math.asin(1 / mach) * 180) / Math.PI : null;
@@ -142,14 +150,16 @@ export default function Visualization({ result }: { result: MachCalculatorResult
           <span className="bg-primary mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" />
           <div>
             <p className="text-foreground font-medium">Aircraft speed</p>
-            <p className="text-muted-foreground">V = {format(result.airspeed, 1)} m/s</p>
+            <p className="text-muted-foreground">V = {displayUnits.format(result.airspeed, "m/s", 1, velocityUnit)}</p>
           </div>
         </div>
         <div className="flex items-start gap-2">
           <span className="bg-muted-foreground mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" />
           <div>
             <p className="text-foreground font-medium">Local sound speed</p>
-            <p className="text-muted-foreground">a = {format(result.speedOfSound, 1)} m/s</p>
+            <p className="text-muted-foreground">
+              a = {displayUnits.format(result.speedOfSound, "m/s", 1, velocityUnit)}
+            </p>
           </div>
         </div>
         <div className="flex items-start gap-2">
@@ -186,7 +196,7 @@ export default function Visualization({ result }: { result: MachCalculatorResult
               <div className="text-foreground text-xs font-semibold whitespace-nowrap">M {format(mach, 2)}</div>
               <div className="border-t-foreground mx-auto mt-1 h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent" />
             </div>
-            <div className="bg-default flex h-3 overflow-hidden rounded-full">
+            <div className="bg-muted flex h-3 overflow-hidden rounded-full">
               {regimes.map((regime) => (
                 <div
                   key={regime.label}
@@ -223,7 +233,7 @@ export default function Visualization({ result }: { result: MachCalculatorResult
           </div>
           <div>
             <p className="text-muted-foreground text-xs">Temperature model</p>
-            <p className="text-foreground font-semibold">ISA {format(result.temperatureC, 1)}°C</p>
+            <p className="text-foreground font-semibold">ISA {displayUnits.format(result.temperatureC, "°C", 1)}</p>
           </div>
         </div>
       </div>

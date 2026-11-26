@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { calculateDynamicPressure, type DynamicPressureResult } from "@packages/backend/tools/logic/dynamic-pressure";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@packages/ui/components/ui/chart";
 import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
@@ -50,6 +52,7 @@ const buildDatum = (velocityMps: number, densityKgM3: number, label?: string): D
 };
 
 function DynamicPressureTooltip({ active, payload }: { active?: boolean; payload?: DynamicPressureTooltipPayload }) {
+  const units = useToolUnits();
   const point = payload?.[0]?.payload;
 
   if (!active || !point) {
@@ -58,16 +61,17 @@ function DynamicPressureTooltip({ active, payload }: { active?: boolean; payload
 
   return (
     <div className="border-border/70 bg-background pointer-events-none min-w-44 rounded-md border px-3 py-2 text-xs shadow-lg">
-      <p className="text-foreground font-semibold">{point.label}</p>
+      <p className="text-foreground font-semibold">{units.format(point.velocityMps, "m/s", 0)}</p>
       <p className="text-foreground mt-1 font-mono text-sm font-semibold tabular-nums">
-        q = {format(point.dynamicPressureKpa, 3)} kPa
+        q = {units.format(point.dynamicPressureKpa, "kPa", 3)}
       </p>
-      <p className="text-muted-foreground mt-1">EAS {format(point.equivalentAirspeedMps, 2)} m/s</p>
+      <p className="text-muted-foreground mt-1">EAS {units.format(point.equivalentAirspeedMps, "m/s", 2)}</p>
     </div>
   );
 }
 
 export default function DynamicPressureVisualization({ result }: DynamicPressureVisualizationProps) {
+  const units = useToolUnits();
   const maxVelocity = Math.max(160, result.velocityMps * 1.45);
   const stepVelocity = maxVelocity / 72;
   const sampledVelocities = Array.from({ length: 73 }, (_, index) => index * stepVelocity);
@@ -94,8 +98,10 @@ export default function DynamicPressureVisualization({ result }: DynamicPressure
             tickLine={false}
             axisLine={false}
             tickMargin={10}
-            tickFormatter={(value) => format(Number(value), 0)}
-            label={{ value: "True Airspeed (m/s)", position: "insideBottom", offset: -14 }}
+            tickFormatter={(value) =>
+              units.value(Number(value), "m/s").toLocaleString("en-US", { maximumFractionDigits: 1 })
+            }
+            label={{ value: `True Airspeed (${units.unit("m/s")})`, position: "insideBottom", offset: -14 }}
           />
           <YAxis
             dataKey="dynamicPressureKpa"
@@ -104,8 +110,10 @@ export default function DynamicPressureVisualization({ result }: DynamicPressure
             tickLine={false}
             axisLine={false}
             width={64}
-            tickFormatter={(value) => format(Number(value), 1)}
-            label={{ value: "q (kPa)", angle: -90, position: "insideLeft" }}
+            tickFormatter={(value) =>
+              units.value(Number(value), "kPa").toLocaleString("en-US", { maximumFractionDigits: 1 })
+            }
+            label={{ value: `q (${units.unit("kPa")})`, angle: -90, position: "insideLeft" }}
           />
           <ChartTooltip
             content={<DynamicPressureTooltip />}

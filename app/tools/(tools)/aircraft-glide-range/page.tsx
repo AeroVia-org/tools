@@ -1,5 +1,7 @@
 "use client";
 
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { Clock, MoveDown, Ruler } from "lucide-react";
 
 import { calculateAircraftGlideRange } from "@packages/backend/tools/logic/aircraft-glide-range";
@@ -28,6 +30,7 @@ const inputs = [
 ];
 
 export default function AircraftGlideRangePage() {
+  const units = useToolUnits();
   const { fields, result, error } = useNumericToolForm({
     inputs,
     calculate: (values) =>
@@ -51,15 +54,15 @@ export default function AircraftGlideRangePage() {
             <ToolMetrics>
               <ToolMetric
                 label="Glide range"
-                value={`${format(result.glideRangeKm)} km`}
-                detail={`${format(result.groundSpeedMps, 1)} m/s groundspeed`}
+                value={`${units.format(result.glideRangeKm, "km", 2)}`}
+                detail={`${units.format(result.groundSpeedMps, "m/s", 1)} groundspeed`}
                 icon={Ruler}
               />
-              <ToolMetric label="Sink rate" value={`${format(result.sinkRateMps)} m/s`} icon={MoveDown} />
+              <ToolMetric label="Sink rate" value={`${units.format(result.sinkRateMps, "m/s", 2)}`} icon={MoveDown} />
               <ToolMetric
                 label="Glide time"
                 value={`${format(result.glideTimeS / 60)} min`}
-                detail={`${format(result.altitudeM, 0)} m altitude available`}
+                detail={`${units.format(result.altitudeM, "m", 0)} altitude available`}
                 icon={Clock}
               />
             </ToolMetrics>

@@ -1,13 +1,14 @@
+"use client";
+
+import { useToolUnits } from "../../components/use-tool-units";
 import type { WingLoadingStallSpeedResult } from "@packages/backend/tools/logic/wing-loading-stall-speed";
 
-const format = (value: number, digits = 1) =>
-  new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
-
 export default function WingLoadingStallSpeedVisualization({ result }: { result: WingLoadingStallSpeedResult }) {
+  const units = useToolUnits();
   return (
     <div className="min-w-0">
       <svg
-        aria-label={`Wing at the stall boundary where maximum lift balances weight at ${format(result.stallSpeedMps)} meters per second`}
+        aria-label={`Wing at the stall boundary where maximum lift balances weight at ${units.format(result.stallSpeedMps, "m/s", 2)}`}
         className="block aspect-[640/250] h-auto w-full max-w-full min-w-0"
         role="img"
         viewBox="0 0 640 250"

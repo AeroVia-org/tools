@@ -1,5 +1,6 @@
 "use client";
 
+import { ToolCanonicalNumberField } from "../../components/tool-canonical-number-field";
 import { Activity, Timer, Waves } from "lucide-react";
 import { useState } from "react";
 
@@ -60,23 +61,23 @@ export default function NaturalFrequencyCalculatorPage() {
     <ToolPage toolKey="natural-frequency">
       <ToolConsole>
         <FieldGroup>
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="natural-frequency-stiffness"
             label="Stiffness"
-            unit="N/m"
+            canonicalUnit="N/m"
             value={stiffnessNPerM}
             min="0.001"
             step="100"
-            onChange={(event) => setStiffnessNPerM(event.target.value)}
+            onValueChange={setStiffnessNPerM}
           />
-          <ToolNumberField
+          <ToolCanonicalNumberField
             id="natural-frequency-mass"
             label="Mass"
-            unit="kg"
+            canonicalUnit="kg"
             value={massKg}
             min="0.001"
             step="0.1"
-            onChange={(event) => setMassKg(event.target.value)}
+            onValueChange={setMassKg}
           />
           <ToolNumberField
             id="natural-frequency-damping"

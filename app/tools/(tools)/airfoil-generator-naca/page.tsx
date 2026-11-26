@@ -13,18 +13,17 @@ import {
   ToolError,
   ToolMetric,
   ToolMetrics,
-  ToolNumberField,
   ToolOutput,
   ToolPage,
   ToolVisual,
 } from "../../components/tool-page";
 import { NacaAirfoilVisualization } from "./visualization";
 
-function generateAirfoil(code: string, pointCount: string) {
+const DRAWING_POINT_COUNT = 201;
+
+function generateAirfoil(code: string) {
   try {
-    const parsedPointCount = Number.parseFloat(pointCount);
-    if (Number.isNaN(parsedPointCount)) throw new Error("Enter a valid point count.");
-    return { result: generateNaca4Airfoil({ code, pointCount: parsedPointCount }), error: null };
+    return { result: generateNaca4Airfoil({ code, pointCount: DRAWING_POINT_COUNT }), error: null };
   } catch (caughtError) {
     return {
       result: null,
@@ -35,39 +34,25 @@ function generateAirfoil(code: string, pointCount: string) {
 
 export default function AirfoilGeneratorNacaPage() {
   const [code, setCode] = useState("2412");
-  const [pointCount, setPointCount] = useState("51");
-
-  const { result, error } = generateAirfoil(code, pointCount);
+  const { result, error } = generateAirfoil(code);
 
   return (
     <ToolPage toolKey="airfoil-generator-naca">
       <ToolConsole>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel htmlFor="naca-code">NACA code</FieldLabel>
-            <InputGroup>
-              <InputGroupInput
-                id="naca-code"
-                inputMode="numeric"
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-              />
-              <InputGroupAddon align="inline-end">
-                <InputGroupText>4-digit</InputGroupText>
-              </InputGroupAddon>
-            </InputGroup>
-          </Field>
-          <ToolNumberField
-            id="naca-point-count"
-            label="Point count"
-            unit="points"
-            min="11"
-            max="201"
-            step="2"
-            value={pointCount}
-            onChange={(event) => setPointCount(event.target.value)}
-          />
-        </div>
+        <Field>
+          <FieldLabel htmlFor="naca-code">NACA code</FieldLabel>
+          <InputGroup>
+            <InputGroupInput
+              id="naca-code"
+              inputMode="numeric"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupText>4-digit</InputGroupText>
+            </InputGroupAddon>
+          </InputGroup>
+        </Field>
 
         <ToolError message={error} />
 
@@ -102,7 +87,6 @@ export default function AirfoilGeneratorNacaPage() {
         {result ? (
           <ToolVisual
             title={`NACA ${result.code} geometry`}
-            label={`${result.points.length} stations`}
             description="The generated section shows the upper and lower surfaces around the mean camber line."
           >
             <NacaAirfoilVisualization result={result} />

@@ -1,5 +1,9 @@
 "use client";
 
+import { convertToolInput } from "../../components/tool-canonical-number-field";
+
+import { useToolUnits } from "../../components/use-tool-units";
+
 import { ArrowUpDown, Crosshair, Gauge, TrendingDown } from "lucide-react";
 import { useState } from "react";
 
@@ -42,7 +46,7 @@ const speedUnits = [
 ];
 
 function formatInputValue(value: number) {
-  return Number.isInteger(value) ? value.toString() : value.toFixed(1);
+  return String(Number(value.toPrecision(12)));
 }
 
 function speedToMps(value: number, unit: SpeedUnit) {
@@ -63,6 +67,7 @@ function getDefaultForm(unitSystem: "metric" | "imperial"): FormState {
 }
 
 export default function PerformanceEnvelopesPage() {
+  const units = useToolUnits();
   const { unitSystem } = useToolUnitPreference();
   const defaults = getDefaultForm(unitSystem);
   const [editedForm, setEditedForm] = useState<FormState | null>(null);
@@ -120,7 +125,12 @@ export default function PerformanceEnvelopesPage() {
             unit={form.stallSpeedUnit}
             units={speedUnits}
             onChange={(event) => updateForm({ stallSpeed: event.target.value })}
-            onUnitChange={(unit) => updateForm({ stallSpeedUnit: unit as SpeedUnit })}
+            onUnitChange={(unit) =>
+              updateForm({
+                stallSpeed: convertToolInput(form.stallSpeed, form.stallSpeedUnit, unit),
+                stallSpeedUnit: unit as SpeedUnit,
+              })
+            }
           />
           <div className="grid gap-5 sm:grid-cols-2">
             <ToolNumberField
@@ -149,7 +159,12 @@ export default function PerformanceEnvelopesPage() {
             unit={form.designDiveSpeedUnit}
             units={speedUnits}
             onChange={(event) => updateForm({ designDiveSpeed: event.target.value })}
-            onUnitChange={(unit) => updateForm({ designDiveSpeedUnit: unit as SpeedUnit })}
+            onUnitChange={(unit) =>
+              updateForm({
+                designDiveSpeed: convertToolInput(form.designDiveSpeed, form.designDiveSpeedUnit, unit),
+                designDiveSpeedUnit: unit as SpeedUnit,
+              })
+            }
           />
           <ToolNumberField
             id="selected-load"
@@ -169,7 +184,7 @@ export default function PerformanceEnvelopesPage() {
           <>
             <ToolVisual
               title="Maneuver V-n envelope"
-              label={`Vₐ ${envelope.maneuverSpeedMps.toFixed(1)} m/s`}
+              label={`Vₐ ${units.format(envelope.maneuverSpeedMps, "m/s", 1)}`}
               description="Stall boundaries rise with speed until the structural load limits define the envelope."
             >
               <PerformanceEnvelopeVisualization envelope={envelope} selectedStall={selectedStall} />
@@ -177,7 +192,11 @@ export default function PerformanceEnvelopesPage() {
 
             <Separator className="my-6" />
             <ToolMetrics>
-              <ToolMetric icon={Gauge} label="Maneuver speed" value={`${envelope.maneuverSpeedMps.toFixed(1)} m/s`} />
+              <ToolMetric
+                icon={Gauge}
+                label="Maneuver speed"
+                value={`${units.format(envelope.maneuverSpeedMps, "m/s", 1)}`}
+              />
               <ToolMetric
                 icon={ArrowUpDown}
                 label="Load limits"
@@ -186,13 +205,13 @@ export default function PerformanceEnvelopesPage() {
               <ToolMetric
                 icon={Crosshair}
                 label="Selected stall"
-                value={`${selectedStall.requiredSpeedMps.toFixed(1)} m/s`}
+                value={`${units.format(selectedStall.requiredSpeedMps, "m/s", 1)}`}
                 detail={`${selectedStall.loadFactor.toFixed(2)} g`}
               />
               <ToolMetric
                 icon={TrendingDown}
                 label="Negative stall"
-                value={`${envelope.negativeStallSpeedMps.toFixed(1)} m/s`}
+                value={`${units.format(envelope.negativeStallSpeedMps, "m/s", 1)}`}
               />
             </ToolMetrics>
           </>

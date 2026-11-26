@@ -1,5 +1,10 @@
 "use client";
 
+import { ToolCanonicalNumberField } from "../../components/tool-canonical-number-field";
+
+import { convertToolInput } from "../../components/tool-canonical-number-field";
+
+import { useToolUnits } from "../../components/use-tool-units";
 import { Droplets, Gauge, MoveHorizontal, Ruler } from "lucide-react";
 import { useState } from "react";
 
@@ -117,16 +122,21 @@ function calculateReynoldsState(values: {
 }
 
 export default function ReynoldsCalculatorPage() {
-  const [velocity, setVelocity] = useState("100");
-  const [characteristicLength, setCharacteristicLength] = useState("1");
+  const displayUnits = useToolUnits();
+  const [velocity, setVelocity] = useState(() =>
+    String(Number(displayUnits.value(100, "m/s", undefined).toPrecision(12))),
+  );
+  const [characteristicLength, setCharacteristicLength] = useState(() =>
+    String(Number(displayUnits.value(1, "m", undefined).toPrecision(12))),
+  );
   const [density, setDensity] = useState("1.225");
   const [dynamicViscosity, setDynamicViscosity] = useState("0.00001789");
   const [kinematicViscosity, setKinematicViscosity] = useState("0.0000146");
   const [fluidType, setFluidType] = useState("air");
   const [calculationMethod, setCalculationMethod] = useState<CalculationMethod>("standard");
   const [flowType, setFlowType] = useState<FlowType>("external");
-  const [velocityUnit, setVelocityUnit] = useState<VelocityUnit>("m/s");
-  const [lengthUnit, setLengthUnit] = useState<LengthUnit>("m");
+  const [velocityUnit, setVelocityUnit] = useState<VelocityUnit>(() => displayUnits.unit("m/s") as VelocityUnit);
+  const [lengthUnit, setLengthUnit] = useState<LengthUnit>(() => displayUnits.unit("m") as LengthUnit);
   const [useCustomFluid, setUseCustomFluid] = useState(false);
 
   const handleFluidChange = (key: string) => {
@@ -191,7 +201,11 @@ export default function ReynoldsCalculatorPage() {
             onChange={(event) => setVelocity(event.target.value)}
             unit={velocityUnit}
             units={velocityUnits}
-            onUnitChange={(value) => setVelocityUnit(value as VelocityUnit)}
+            onUnitChange={(value) => {
+              if (!value) return;
+              setVelocity((current) => convertToolInput(current, velocityUnit, value));
+              setVelocityUnit(value as VelocityUnit);
+            }}
           />
           <ToolQuantityField
             id="reynolds-length"
@@ -200,7 +214,11 @@ export default function ReynoldsCalculatorPage() {
             onChange={(event) => setCharacteristicLength(event.target.value)}
             unit={lengthUnit}
             units={lengthUnits}
-            onUnitChange={(value) => setLengthUnit(value as LengthUnit)}
+            onUnitChange={(value) => {
+              if (!value) return;
+              setCharacteristicLength((current) => convertToolInput(current, lengthUnit, value));
+              setLengthUnit(value as LengthUnit);
+            }}
           />
           <Field>
             <FieldLabel htmlFor="reynolds-fluid">Fluid</FieldLabel>
@@ -225,13 +243,13 @@ export default function ReynoldsCalculatorPage() {
           </Field>
           {calculationMethod === "standard" ? (
             <>
-              <ToolNumberField
+              <ToolCanonicalNumberField
                 id="reynolds-density"
                 label="Density"
-                unit="kg/m³"
+                canonicalUnit="kg/m³"
                 value={density}
                 disabled={!useCustomFluid}
-                onChange={(event) => setDensity(event.target.value)}
+                onValueChange={setDensity}
               />
               <ToolNumberField
                 id="reynolds-dynamic-viscosity"
@@ -277,14 +295,14 @@ export default function ReynoldsCalculatorPage() {
               <ToolMetric
                 icon={MoveHorizontal}
                 label="Velocity"
-                value={`${formatScientific(results.velocity)} m/s`}
-                detail={`${formatScientific(results.velocity * 3.6)} km/h · ${formatScientific(results.velocity * 1.94384)} kt`}
+                value={`${displayUnits.format(results.velocity, "m/s", 2, velocityUnit)}`}
+                detail={`${displayUnits.format(results.velocity * 3.6, "km/h", 2)} · ${formatScientific(results.velocity * 1.94384)} kt`}
               />
               <ToolMetric
                 icon={Ruler}
                 label={flowType === "external" ? "Characteristic length" : "Hydraulic diameter"}
-                value={`${formatScientific(results.characteristicLength)} m`}
-                detail={`${formatScientific(results.characteristicLength * 100)} cm`}
+                value={`${displayUnits.format(results.characteristicLength, "m", 2, lengthUnit)}`}
+                detail={`${displayUnits.format(results.characteristicLength * 100, "cm", 2)}`}
               />
               <ToolMetric
                 icon={Droplets}
